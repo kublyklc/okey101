@@ -1,0 +1,136 @@
+// Bağımlılık yok: node server.js
+const http = require('http'), fs = require('fs'), path = require('path'), crypto = require('crypto');
+const { Game } = require('./game');
+
+const PORT = process.env.PORT || 3000;
+const PAGE = path.join(__dirname, 'public', 'index.html');
+const rooms = new Map(); // kod -> {game, streams:Set, idleSince}
+
+const clean = (s, max) => String(s ?? '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, max);
+const newCode = () => crypto.randomBytes(4).toString('hex').toUpperCase();
+const send = (res, event, data) => res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+const hostSeat = g => g.seats.findIndex(s => s && s.online);
+
+function broadcast(room) {
+  const g = room.game, host = hostSeat(g);
+  for (const c of room.streams) if (c.seat >= 0) send(c.res, 'state', { ...g.view(c.seat), code: room.code, host });
+}
+function createRoom() {
+  let code; do code = newCode(); while (rooms.has(code));
+  const room = { code, streams: new Set(), idleSince: Date.now() };
+  room.game = new Game(() => broadcast(room), (k, seat) => {
+    for (const c of room.streams) if (seat === undefined || c.seat === seat) send(c.res, 'fx', k);
+  });
+  rooms.set(code, room);
+  return room;
+}
+function seatPlayer(room, name) {
+  const g = room.game;
+  // Eşli oyunda ikinci oyuncu karşıya otursun diye sıra: 0, 2, 1, 3
+  const i = [0, 2, 1, 3].find(i => !g.seats[i]);
+  if (i === undefined) return null;
+  const token = crypto.randomBytes(16).toString('hex');
+  g.seats[i] = { name, token, online: false };
+  if (g.phase != 'lobby') g.say(`${name} oyuna katıldı ve ${i + 1}. koltuktaki botun yerine geçti.`);
+  return token;
+}
+
+function api(route, d) {
+  if (route == '/api/create') {
+    if (rooms.size >= 500) return { error: 'Sunucu dolu, biraz sonra dene.' };
+    const room = createRoom();
+    const token = seatPlayer(room, clean(d.name, 14) || 'Kurucu');
+    if (d.solo) { room.game.T = d.team ? 1 : 0; room.game.start(); } // tek oyunculu: boş koltuklar bot, hemen başlar
+    return { code: room.code, token };
+  }
+  const room = rooms.get(clean(d.code, 8).toUpperCase());
+  if (!room) return { error: 'Oda bulunamadı.', gone: true };
+  const g = room.game, seat = g.seats.findIndex(s => s && s.token === d.token);
+  if (route == '/api/join') {
+    if (seat >= 0) return { code: room.code, token: d.token };
+    const token = seatPlayer(room, clean(d.name, 14) || 'Oyuncu');
+    if (!token) return { error: 'Oda dolu.' };
+    broadcast(room);
+    return { code: room.code, token };
+  }
+  if (route != '/api/act' || seat < 0) return { error: 'Bu odada değilsin.', gone: true };
+
+  const host = seat === hostSeat(g);
+  let error;
+  if (d.a == 'chat') {
+    const text = clean(d.text, 120), now = Date.now();
+    if (text && now - (g.seats[seat].lastChat || 0) > 600) {
+      g.seats[seat].lastChat = now;
+      g.say(`${g.seats[seat].name}: ${text}`, 'chat'); g.fx('msg');
+    }
+  } else if (d.a == 'leave') { // ana menüye dönen oyuncunun koltuğu bota geçer
+    const name = g.seats[seat].name;
+    g.seats[seat] = null;
+    if (g.phase != 'lobby') g.say(`${name} oyundan ayrıldı, yerine bot oynayacak.`);
+    if (g.phase == 'play' && g.turn === seat) g.schedule();
+    for (const c of room.streams) if (c.seat === seat) c.seat = -1;
+  } else if (d.a == 'sit') {
+    const to = d.seat | 0;
+    if (g.phase == 'lobby' && to >= 0 && to < 4 && !g.seats[to]) { g.seats[to] = g.seats[seat]; g.seats[seat] = null; for (const c of room.streams) if (c.seat === seat) c.seat = to; }
+  } else if (['settings', 'start', 'next', 'lobby'].includes(d.a)) {
+    if (!host) error = 'Bunu yalnızca oda kurucusu yapabilir.';
+    else if (d.a == 'settings' && g.phase == 'lobby') { g.N = Math.min(50, Math.max(1, parseInt(d.N) || 15)); g.T = d.T ? 1 : 0; }
+    else if (d.a == 'start' && g.phase == 'lobby') g.start();
+    else if (d.a == 'next' && g.phase == 'handEnd') g.newHand();
+    else if (d.a == 'lobby' && g.phase == 'over') { g.phase = 'lobby'; g.H = []; g.log = []; }
+  } else {
+    error = g.act(seat, d.a, d);
+  }
+  if (d.a != 'rack') broadcast(room);
+  return error ? { error } : {};
+}
+
+http.createServer((req, res) => {
+  const url = new URL(req.url, 'http://x');
+  if (req.method == 'GET' && url.pathname == '/') {
+    res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
+    return fs.createReadStream(PAGE).pipe(res);
+  }
+  if (req.method == 'GET' && url.pathname == '/api/stream') {
+    const room = rooms.get(url.searchParams.get('code')), token = url.searchParams.get('token');
+    const seat = room ? room.game.seats.findIndex(s => s && s.token === token) : -1;
+    if (seat < 0) { res.writeHead(404); return res.end(); }
+    res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache', 'x-accel-buffering': 'no', connection: 'keep-alive' });
+    const client = { res, seat }, g = room.game;
+    room.streams.add(client);
+    const player = g.seats[seat], was = player.online;
+    player.online = true;
+    if (!was && g.phase == 'play' && g.turn === seat) g.schedule();
+    broadcast(room);
+    const ping = setInterval(() => res.write(': ping\n\n'), 20000);
+    req.on('close', () => {
+      clearInterval(ping); room.streams.delete(client);
+      const s = g.seats.indexOf(player);
+      if (s >= 0 && ![...room.streams].some(c => c.seat === s)) {
+        player.online = false;
+        if (g.phase == 'play' && g.turn === s) g.schedule();
+      }
+      room.idleSince = Date.now();
+      broadcast(room);
+    });
+    return;
+  }
+  if (req.method == 'POST' && url.pathname.startsWith('/api/')) {
+    let body = '';
+    req.on('data', c => { body += c; if (body.length > 4000) req.destroy(); });
+    req.on('end', () => {
+      let out;
+      try { out = api(url.pathname, JSON.parse(body || '{}') || {}); }
+      catch (e) { console.error(e); out = { error: 'İstek işlenemedi.' }; }
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(JSON.stringify(out));
+    });
+    return;
+  }
+  res.writeHead(404); res.end();
+}).listen(PORT, () => console.log(`101 Okey hazır: http://localhost:${PORT}`));
+
+// Bir saat boyunca kimsenin bağlı olmadığı odaları sil.
+setInterval(() => {
+  for (const [code, r] of rooms) if (!r.streams.size && Date.now() - r.idleSince > 3600000) { r.game.stop(); rooms.delete(code); }
+}, 60000);

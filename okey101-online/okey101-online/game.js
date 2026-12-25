@@ -1,0 +1,382 @@
+// 101 Okey kuralları. Tüm oyun durumu sunucuda tutulur.
+const COLORS = ['kırmızı', 'sarı', 'mavi', 'siyah'];
+const BOTS = ['Deniz', 'Ali', 'Yasin', 'Muhammed'];
+const tn = t => t.w ? 'okey' : t.fake ? 'sahte okey' : COLORS[t.c] + ' ' + t.n;
+
+function run(ts) {
+  if (ts.length < 3) return 0;
+  const i = ts.findIndex(t => !t.w); if (i < 0) return 0;
+  const c = ts[i].c, s = ts[i].n - i, L = ts.length;
+  if (s < 1 || s + L - 1 > 13 || !ts.every((t, j) => t.w || (t.c == c && t.n == s + j))) return 0;
+  return { type: 'run', s, c, v: L * s + L * (L - 1) / 2 };
+}
+function set(ts) {
+  const r = ts.filter(t => !t.w);
+  if (ts.length < 3 || ts.length > 4 || !r.length || r.some(t => t.n != r[0].n) || new Set(r.map(t => t.c)).size < r.length) return 0;
+  return { type: 'set', v: r[0].n * ts.length };
+}
+const meld = ts => run(ts) || set(ts);
+function bestMelds(h) {
+  const W = h.filter(t => t.w), R = h.filter(t => !t.w), C = [];
+  const add = a => { const m = meld(a); if (m) C.push({ ts: a, v: m.v }); };
+  for (let c = 0; c < 4; c++) for (let s = 1; s < 12; s++) {
+    const a = []; let w = 0;
+    for (let n = s; n < 14; n++) {
+      const t = R.find(t => t.c == c && t.n == n);
+      if (t) a.push(t); else if (w < W.length) a.push(W[w++]); else break;
+      if (a.length > 2 && a.length < 6) add([...a]);
+    }
+  }
+  for (let n = 1; n < 14; n++) {
+    const u = [0, 1, 2, 3].map(c => R.find(t => t.n == n && t.c == c)).filter(Boolean);
+    for (let m = 1; m < 16; m++) {
+      const a = u.filter((_, i) => m >> i & 1);
+      if (a.length != [1, 2, 4, 8].filter(b => m & b).length) continue;
+      add(a); if (W[0]) add([...a, W[0]]); if (W[1]) add([...a, ...W]);
+    }
+  }
+  C.sort((a, b) => b.v / b.ts.length - a.v / a.ts.length || b.v - a.v);
+  let best = [], bv = 0, nodes = 0; const used = new Set();
+  (function go(i, cur, v) {
+    if (v > bv) { bv = v; best = [...cur]; }
+    for (; i < C.length && nodes < 25000; i++) {
+      const x = C[i]; if (x.ts.some(t => used.has(t))) continue;
+      nodes++; x.ts.forEach(t => used.add(t)); cur.push(x.ts);
+      go(i + 1, cur, v + x.v);
+      cur.pop(); x.ts.forEach(t => used.delete(t));
+    }
+  })(0, [], 0);
+  return { g: best, v: bv };
+}
+
+class Game {
+  // onChange: durum değişti. onFx(ses, koltuk): ses efekti (koltuk yoksa herkese).
+  constructor(onChange, onFx) {
+    this.onChange = onChange; this.fx = onFx;
+    this.seats = [null, null, null, null]; // {name, token, online}
+    this.phase = 'lobby'; this.N = 15; this.T = 0; this.H = []; this.log = []; this.seq = 0; this.timer = null;
+  }
+  name(i) { return this.seats[i] ? this.seats[i].name : BOTS[i] + ' (bot)'; }
+  auto(i) { return !this.seats[i] || !this.seats[i].online; }
+  say(text, kind = 'ev') { this.log.push({ id: ++this.seq, text, kind }); if (this.log.length > 150) this.log.shift(); if (kind == 'fine') this.fx('fine'); }
+
+  start() { this.H = []; this.HP = []; this.log = []; this.newHand(); }
+  newHand() {
+    const st = this.H.length % 4, D = [];
+    for (let c = 0; c < 4; c++) for (let n = 1; n < 14; n++) for (let k = 0; k < 2; k++) D.push({ id: D.length, c, n });
+    const sh = () => { for (let i = D.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [D[i], D[j]] = [D[j], D[i]]; } };
+    sh();
+    const ind = D.pop(), on = ind.n % 13 + 1;
+    D.forEach(t => t.w = t.c == ind.c && t.n == on);
+    for (let k = 0; k < 2; k++) D.push({ id: 104 + k, c: ind.c, n: on, fake: 1 });
+    sh();
+    this.ind = ind; this.deck = D;
+    this.P = [0, 1, 2, 3].map(i => ({ h: D.splice(0, i == st ? 22 : 21), open: 0, pen: 0, sv: 0, pc: 0, pile: [], groups: [] }));
+    this.table = []; this.tno = 0; this.turn = st; this.first = 1; this.drawn = 1; this.taken = null; this.tk = null; this.snapshot = null;
+    this.phase = 'play'; this.result = null;
+    this.say(`${this.H.length + 1}. el başladı. İlk taşı atan: ${this.name(st)}.`);
+    this.schedule(); this.fx('bell', st);
+  }
+  // Sırası gelen koltuk için zamanlayıcı: bot, kopan oyuncu ya da 60 sn süre.
+  schedule() {
+    clearTimeout(this.timer);
+    if (this.phase != 'play') return;
+    const p = this.turn, ms = !this.seats[p] ? 900 : !this.seats[p].online ? 15000 : 60000;
+    this.deadline = Date.now() + ms; this.total = ms;
+    this.timer = setTimeout(() => {
+      if (this.auto(p) && !this.taken && (!this.drawn || this.first)) this.bot(); else this.timeUp();
+      this.onChange();
+    }, ms);
+  }
+  stop() { clearTimeout(this.timer); }
+
+  // ---- ortak yardımcılar ----
+  isGos(t) { return !t.fake && t.c == this.ind.c && t.n == this.ind.n; }
+  wild(t) { return t.w || this.isGos(t); }
+  isPair(ts) { return ts.length == 2 && (ts.some(t => this.wild(t)) || (ts[0].c == ts[1].c && ts[0].n == ts[1].n)); }
+  pairsOf(h) {
+    const rest = h.filter(t => !this.wild(t)), W = h.filter(t => this.wild(t)), g = [];
+    for (let i = 0; i < rest.length; i++) {
+      const j = rest.findIndex((u, k) => k > i && u.c == rest[i].c && u.n == rest[i].n);
+      if (j > 0) { g.push([rest[i], rest[j]]); rest.splice(j, 1); rest.splice(i--, 1); }
+    }
+    rest.sort((a, b) => b.n - a.n);
+    while (W.length && rest.length) g.push([rest.shift(), W.pop()]);
+    if (W.length > 1) g.push(W.splice(0, 2));
+    return g;
+  }
+  naturalPairs(h) { return this.pairsOf(h.filter(t => !t.w && !this.isGos(t))); }
+  fits(m, t) {
+    if (m.type == 'run') {
+      const L = m.ts.length;
+      if (m.s > 1 && (t.w || (t.c == m.c && t.n == m.s - 1))) if (!t.w || m.s + L > 13) return 'pre';
+      if (m.s + L <= 13 && (t.w || (t.c == m.c && t.n == m.s + L))) return 'post';
+    } else if (m.type == 'set' && set([...m.ts, t])) return 'post';
+  }
+  swapIdx(m, t) {
+    const r = m.ts.filter(u => !u.w);
+    return m.ts.findIndex((u, j) => u.w && !t.w && (m.type == 'run' ? t.c == m.c && t.n == m.s + j
+      : m.type == 'set' ? m.ts.length == 4 && r.length > 0 && t.n == r[0].n && !r.some(x => x.c == t.c)
+        : r.length > 0 && t.c == r[0].c && t.n == r[0].n));
+  }
+  used(m, k) { return m.lim && m.lim.n == this.tno ? m.lim[k] : 0; }
+  // Seri pere bir turda önden ve arkadan en fazla 2'şer taş işlenir.
+  sideFor(m, t, want) { // okey, seride bırakıldığı tarafa (want) konur
+    if ((want == 'pre' || want == 'post') && t.w && m.type == 'run')
+      return (want == 'pre' ? m.s > 1 : m.s + m.ts.length <= 13) && this.used(m, want) < 2 ? want : undefined;
+    const s = this.fits(m, t);
+    if (!s || m.type != 'run' || this.used(m, s) < 2) return s;
+    const o = s == 'pre' ? 'post' : 'pre';
+    if (t.w && this.used(m, o) < 2 && (o == 'pre' ? m.s > 1 : m.s + m.ts.length <= 13)) return o;
+  }
+  isler(t) { return this.table.some(m => this.fits(m, t) || this.swapIdx(m, t) >= 0); }
+  remove(p, ts) { this.P[p].h = this.P[p].h.filter(t => !ts.includes(t)); if (ts.includes(this.taken)) this.taken = null; }
+
+  snap() {
+    if (this.snapshot) return;
+    const P = this.P[this.turn];
+    this.snapshot = { table: this.table.map(m => ({ ...m, ts: [...m.ts] })), h: [...P.h], open: P.open, sv: P.sv, pc: P.pc,
+      pen: this.P.map(x => x.pen), taken: this.taken, tk: this.tk };
+  }
+  undo() {
+    const u = this.snapshot; if (!u) return false;
+    this.table = u.table; this.taken = u.taken; this.tk = u.tk;
+    Object.assign(this.P[this.turn], { h: u.h, open: u.open, sv: u.sv, pc: u.pc });
+    this.P.forEach((x, i) => x.pen = u.pen[i]);
+    this.snapshot = null;
+    this.say(`${this.name(this.turn)} taşlarını geri topladı. Bu turda bununla yazılan cezalar silindi.`);
+    return true;
+  }
+  lay(p, list, pair) {
+    if (!list.length) return;
+    this.snap(); this.fx('open');
+    if (!this.P[p].open) this.P[p].at = this.tno;
+    for (const ts of list) {
+      ts.forEach(t => t.by = p);
+      if (pair) this.P[p].pc++; else this.P[p].sv += meld(ts).v;
+      this.table.push({ ts: [...ts], ...(pair ? { type: 'pair' } : meld(ts)) });
+      this.remove(p, ts);
+    }
+  }
+  work(p, t, m, want) {
+    const P = this.P[p], j = this.swapIdx(m, t);
+    if (!P.open) return 0;
+    if (j >= 0) {
+      this.snap();
+      const ok = m.ts[j]; m.ts[j] = t; t.by = p; P.h[P.h.indexOf(t)] = ok;
+      if (this.taken == t) this.taken = null;
+      this.fx('tak');
+      if (ok.by != p) { this.P[ok.by].pen += 101; this.say(`${this.name(ok.by)} +101 ceza: masadaki okeyi ${this.name(p)} ${tn(t)} taşıyla aldı.`, 'fine'); }
+      return 1;
+    }
+    const side = this.sideFor(m, t, want);
+    if (!side || P.h.length < 2) return 0;
+    this.snap(); t.by = p; this.fx('tak');
+    if (m.type == 'run') m.lim = { n: this.tno, pre: this.used(m, 'pre'), post: this.used(m, 'post'), [side]: this.used(m, side) + 1 };
+    if (side == 'pre') { m.ts.unshift(t); m.s--; } else m.ts.push(t);
+    this.remove(p, [t]); return 1;
+  }
+  place(p, t) { return this.table.some(m => this.swapIdx(m, t) >= 0 && this.work(p, t, m)) || this.table.some(m => this.work(p, t, m)); }
+  // Yerden alınan taş kullanıldıysa atan oyuncuya ceza yaz.
+  claim(p) {
+    const t = this.tk, P = this.P[p];
+    if (!t || P.h.includes(t)) return;
+    this.tk = null;
+    const from = (p + 3) % 4, v = t.n * (P.open == 2 ? 20 : 10);
+    this.P[from].pen += v;
+    this.say(`${this.name(from)} +${v} ceza: attığı ${tn(t)} taşını ${this.name(p)} alıp kullandı (${P.open == 2 ? 'çift açtığı için 20' : '10'} katı).`, 'fine');
+  }
+
+  // ---- oyuncu hamleleri (hata metni döndürür) ----
+  groupsFrom(p, ids) {
+    const used = new Set(), out = [];
+    if (!Array.isArray(ids)) return out;
+    for (const g of ids.slice(0, 32)) {
+      if (!Array.isArray(g)) continue;
+      const ts = g.map(id => this.P[p].h.find(t => t.id === id)).filter(t => t && !used.has(t));
+      ts.forEach(t => used.add(t)); if (ts.length) out.push(ts);
+    }
+    return out;
+  }
+  act(p, a, d) {
+    if (this.phase != 'play') return 'Şu an hamle yapılamaz.';
+    if (a == 'rack') { this.P[p].groups = d.groups; return; }
+    if (p !== this.turn) return 'Sıra sende değil.';
+    const tile = () => this.P[p].h.find(t => t.id === d.id);
+    if (a == 'draw') return this.draw(p);
+    if (a == 'take') return this.take(p);
+    if (a == 'back') return this.giveBack(p);
+    if (a == 'undo') return this.undo() ? undefined : 'Geri toplanacak taş yok.';
+    if (a == 'discard') return tile() ? this.discard(p, tile()) : 'Taş bulunamadı.';
+    if (!this.drawn) return 'Önce taş çek.';
+    let err;
+    if (a == 'open') err = this.open(p, this.groupsFrom(p, d.groups), !!d.pair);
+    else if (a == 'pairwork') err = this.pairWork(p, this.groupsFrom(p, d.groups));
+    else if (a == 'autowork') err = this.autoWork(p);
+    else if (a == 'work') {
+      const t = tile(), m = this.table[d.meld];
+      if (!t || !m || !this.work(p, t, m, d.side)) err = t && m && this.P[p].open && this.fits(m, t) && !this.sideFor(m, t) ? 'Bir turda bir perin önüne ve arkasına en fazla 2’şer taş işlenebilir.' : 'Bu taş oraya işlenemez. Önce elini açmış olmalısın.';
+    } else return 'Bilinmeyen hamle.';
+    this.claim(p);
+    return err;
+  }
+  draw(p) {
+    if (this.drawn) return 'Zaten taş çektin.';
+    if (!this.deck.length) return void this.end(-1);
+    this.P[p].h.push(this.deck.pop()); this.drawn = 1; this.fx('tak');
+  }
+  take(p) {
+    const pile = this.P[(p + 3) % 4].pile, t = pile.at(-1);
+    if (this.drawn || !t) return 'Alınacak taş yok.';
+    pile.pop(); this.P[p].h.push(t); this.drawn = 1; this.taken = this.tk = t; this.fx('tak');
+    this.say(`${this.name(p)}, ${this.name((p + 3) % 4)} oyuncusunun attığı ${tn(t)} taşını aldı.`);
+  }
+  giveBack(p) {
+    if (!this.taken) return 'Geri bırakılacak taş yok.';
+    this.undo();
+    const t = this.taken; this.tk = null; this.remove(p, [t]);
+    this.P[(p + 3) % 4].pile.push(t); this.drawn = 0;
+  }
+  open(p, groups, pair) {
+    const P = this.P[p];
+    const g = groups.filter(x => pair ? this.isPair(x) : meld(x)), n = g.flat().length;
+    if (!g.length) return pair ? 'Istakada yan yana duran çift yok.' : 'Istakada geçerli per yok.';
+    if (n >= P.h.length) return 'Atmak için elinde en az bir taş kalmalı.';
+    if (!P.open && this.taken && !g.flat().includes(this.taken)) return 'Yerden aldığın taş açtığın perlerde olmalı. Açamıyorsan geri bırak.';
+    const v = pair ? 0 : g.reduce((a, x) => a + meld(x).v, 0);
+    if (pair) {
+      if (P.open == 1) return this.pairWork(p, groups);
+      if (!P.open && g.length < 5) return 'Çift açmak için en az 5 çift gerekli.';
+    } else {
+      if (P.open == 2) return 'Çift açtın, yeni seri açamazsın.';
+      if (!P.open && v < 101) return `Toplam ${v}. Açmak için 101 gerekli.`;
+    }
+    this.lay(p, g, pair);
+    this.say(pair ? `${this.name(p)} ${g.length} çift açtı.` : `${this.name(p)} seri açtı (${v}).`);
+    P.open = P.open || (pair ? 2 : 1);
+  }
+  pairWork(p, groups) {
+    const P = this.P[p];
+    if (!P.open) return 'Çift işlemek için önce elini aç.';
+    if (!this.table.some(m => m.type == 'pair')) return 'Masada henüz açılmış çift yok.';
+    // seri açan için gösterge joker değildir
+    const all = groups.filter(g => this.isPair(g));
+    const x = P.open == 1 ? all.filter(g => g.some(t => t.w) || (g[0].c == g[1].c && g[0].n == g[1].n)) : all;
+    const used = new Set(x.flat());
+    x.push(...this.naturalPairs(P.h.filter(t => !used.has(t))));
+    while (x.length && x.length * 2 >= P.h.length) x.pop();
+    if (!x.length) return all.length ? 'Göstergeyi yalnızca çift açan oyuncu okey gibi kullanabilir.' : 'İşlenecek çift yok.';
+    this.lay(p, x, true); this.say(`${this.name(p)} ${x.length} çift işledi.`);
+  }
+  autoWork(p) {
+    const P = this.P[p];
+    if (!P.open) return 'Taş işlemek için önce elini aç.';
+    let n = 0, again = true;
+    while (again) { again = false; for (const t of [...P.h]) if (!t.w && this.place(p, t)) { n++; again = true; break; } }
+    if (!n) return P.h.some(t => this.table.some(m => this.fits(m, t) && !this.sideFor(m, t))) ? 'Bir turda bir perin önüne ve arkasına en fazla 2’şer taş işlenebilir.' : 'İşlenecek taş yok.';
+  }
+  discard(p, t) {
+    if (!this.drawn) return 'Atmadan önce taş çekmelisin.';
+    if (this.taken) return 'Yerden aldığın taşı kullan ya da geri bırak.';
+    this.snapshot = null; this.tk = null; this.first = 0; this.fx('tak');
+    this.remove(p, [t]); this.P[p].pile.push(t);
+    if (!this.P[p].h.length) return void this.end(p, t.w);
+    if (!this.isGos(t) && (t.w || this.isler(t))) {
+      this.P[p].pen += 101;
+      const why = t.w ? 'okey atıldı.' : `işlek taş atıldı (${tn(t)} ` + (this.table.some(m => this.fits(m, t)) ? 'masaya işlenebiliyordu).' : 'masadaki okeyi alabiliyordu).');
+      this.say(`${this.name(p)} +101 ceza: ${why}`, 'fine');
+    }
+    this.next();
+  }
+  next() { this.tno++; this.turn = (this.turn + 1) % 4; this.drawn = 0; this.schedule(); this.fx('bell', this.turn); }
+
+  timeUp() {
+    const p = this.turn;
+    if (this.taken) this.giveBack(p);
+    if (!this.drawn) this.draw(p);
+    if (this.phase != 'play') return;
+    const h = this.P[p].h;
+    const mine = this.groupsFrom(p, this.P[p].groups).filter(x => meld(x) || this.isPair(x));
+    const per = new Set([...mine, ...bestMelds(h).g].flat());
+    const ok = h.filter(t => !t.w && !this.isGos(t)), a = ok.filter(t => !per.has(t)), b = a.filter(t => !this.isler(t));
+    const c = b.length ? b : a.length ? a : ok.length ? ok : h;
+    this.say(`Süre doldu: ${this.name(p)} adına bir taş otomatik atıldı.`);
+    this.discard(p, c[Math.random() * c.length | 0]);
+  }
+
+  canUse(p, top) {
+    const P = this.P[p];
+    if (top.w) return 0;
+    if (P.open) return P.h.length > 1 && (this.isler(top) || this.table.some(m => m.type == 'pair') && P.h.some(t => !t.w && t.c == top.c && t.n == top.n)) ? 1 : 0;
+    const h = [...P.h, top], b = bestMelds(h), f = b.g.flat();
+    if (b.v >= 101 && f.includes(top) && f.length < h.length) return 1;
+    const pr = this.pairsOf(h);
+    return pr.length >= 5 && pr.length * 2 < h.length && pr.flat().includes(top) ? 2 : 0;
+  }
+  bot() {
+    const p = this.turn, P = this.P[p], prev = this.P[(p + 3) % 4].pile, top = prev.at(-1);
+    let want = 0; this.tk = null; this.snapshot = null;
+    if (!this.first) {
+      if (top && (want = this.canUse(p, top))) { P.h.push(prev.pop()); this.tk = top; }
+      else { if (!this.deck.length) return this.end(-1); P.h.push(this.deck.pop()); }
+      this.fx('tak');
+    }
+    this.drawn = 1;
+    const b = bestMelds(P.h), pr = this.pairsOf(P.h);
+    if (P.open != 2 && want != 2 && (P.open || b.v >= 101)) {
+      while (b.g.length && b.g.flat().length >= P.h.length) b.g.pop();
+      if (b.g.length) { this.lay(p, b.g); if (!P.open) this.say(`${this.name(p)} seri açtı (${P.sv}).`); P.open = 1; }
+    }
+    if (P.open != 1 && (P.open || pr.length >= 5)) {
+      while (pr.length && pr.length * 2 >= P.h.length) pr.pop();
+      if (pr.length) { this.lay(p, pr, true); if (!P.open) this.say(`${this.name(p)} çift açtı (${pr.length} çift).`); P.open = 2; }
+    }
+    if (P.open == 1 && this.table.some(m => m.type == 'pair')) {
+      const x = this.naturalPairs(P.h);
+      while (x.length && x.length * 2 >= P.h.length) x.pop();
+      this.lay(p, x, true);
+    }
+    let again = true;
+    while (again) { again = false; for (const t of [...P.h]) if (!t.w && this.place(p, t)) { again = true; break; } }
+    if (this.tk && P.h.includes(this.tk)) { // kullanamadı: geri bırak, ortadan çek
+      this.remove(p, [this.tk]); prev.push(this.tk); this.tk = null;
+      if (this.deck.length) P.h.push(this.deck.pop());
+    }
+    this.claim(p);
+    const keep = new Set([...bestMelds(P.h).g, ...pr].flat());
+    const score = t => (t.w ? 100 : 0) + (!this.isGos(t) && this.isler(t) ? 50 : 0) + (keep.has(t) ? 20 : 0)
+      + P.h.filter(u => u != t && ((u.n == t.n && u.c != t.c) || (u.c == t.c && Math.abs(u.n - t.n) < 3))).length * 3 - t.n / 10;
+    this.taken = null;
+    this.discard(p, [...P.h].sort((x, y) => score(x) - score(y))[0]);
+  }
+
+  end(win, okey) {
+    this.stop(); this.phase = 'handEnd';
+    const x = okey ? 2 : 1;
+    // kafadan: kimse açmamışken oyuncu aynı turda açıp bitirdi (eşin payı 0)
+    const kafa = win >= 0 && this.P[win].at == this.tno && this.P.every((P, i) => i == win || !P.open), K4 = 404 * x;
+    // eşi biten oyuncu el açmadığı için ceza yemez (diğer cezaları kalır)
+    const mate = i => this.T && win >= 0 && i == (win + 2) % 4;
+    const sc = this.P.map((P, i) => (mate(i) && (kafa || !P.open) ? 0 : kafa ? (i == win ? -K4 : K4) : i == win ? -101 * x
+      : x * (!P.open ? 202 : P.h.reduce((a, t) => a + (t.w ? 101 : t.n), 0) * (P.open == 2 ? 2 : 1))) + P.pen);
+    this.H.push(sc); this.HP.push(this.P.map(P => P.pen)); this.result = { win, okey: !!okey, kafa }; this.fx('end');
+    this.say(`${win < 0 ? 'Orta bitti' : this.name(win) + (kafa ? ' kafadan bitirdi' : ' eli bitirdi')}${okey ? (kafa ? ' (okeyle)' : ' (okeyle: puanlar 2 kat)') : ''}.`);
+    this.P.forEach((P, i) => { if (i != win && !P.open && !mate(i)) this.say(`${this.name(i)} +${kafa ? K4 : 202 * x} ceza: ${kafa ? 'kafadan bitildi' : 'el açmadı'}.`, 'fine'); });
+    if (this.H.length >= this.N) this.phase = 'over';
+  }
+
+  // Bir koltuğun görebileceği durum: yalnızca kendi taşları gider.
+  view(me) {
+    const s = { phase: this.phase, me, N: this.N, T: this.T, H: this.H, HP: this.HP || [], log: this.log, result: this.result,
+      seats: this.seats.map((x, i) => ({ name: this.name(i), bot: !x, online: !!(x && x.online) })) };
+    if (this.phase == 'lobby') return s;
+    const tile = t => t && { id: t.id, c: t.c, n: t.n, w: t.w, fake: t.fake };
+    return { ...s, ind: tile(this.ind), deck: this.deck.length, turn: this.turn, drawn: this.drawn,
+      left: Math.max(0, this.deadline - Date.now()), total: this.total,
+      taken: me == this.turn && !!this.taken, canUndo: me == this.turn && !!this.snapshot,
+      hand: this.P[me].h.map(tile),
+      players: this.P.map(P => ({ open: P.open, pen: P.pen, sv: P.sv, pc: P.pc, top: tile(P.pile.at(-1)) })),
+      table: this.table.map(m => ({ type: m.type, s: m.s, ts: m.ts.map(tile) })) };
+  }
+}
+module.exports = { Game };
