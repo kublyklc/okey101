@@ -355,9 +355,9 @@ class Game {
     const x = okey ? 2 : 1;
     // kafadan: kimse açmamışken oyuncu aynı turda açıp bitirdi (eşin payı 0)
     const kafa = win >= 0 && this.P[win].at == this.tno && this.P.every((P, i) => i == win || !P.open), K4 = 404 * x;
-    // eşi biten oyuncu el açmadığı için ceza yemez (diğer cezaları kalır)
+    // eşi biten oyuncuya elindeki taşlar da el açmama cezası da yazılmaz (diğer cezaları kalır)
     const mate = i => this.T && win >= 0 && i == (win + 2) % 4;
-    const sc = this.P.map((P, i) => (mate(i) && (kafa || !P.open) ? 0 : kafa ? (i == win ? -K4 : K4) : i == win ? -101 * x
+    const sc = this.P.map((P, i) => (mate(i) ? 0 : kafa ? (i == win ? -K4 : K4) : i == win ? -101 * x
       : x * (!P.open ? 202 : P.h.reduce((a, t) => a + (t.w ? 101 : t.n), 0) * (P.open == 2 ? 2 : 1))) + P.pen);
     this.H.push(sc); this.HP.push(this.P.map(P => P.pen)); this.result = { win, okey: !!okey, kafa }; this.fx('end');
     this.say(`${win < 0 ? 'Orta bitti' : this.name(win) + (kafa ? ' kafadan bitirdi' : ' eli bitirdi')}${okey ? (kafa ? ' (okeyle)' : ' (okeyle: puanlar 2 kat)') : ''}.`);
