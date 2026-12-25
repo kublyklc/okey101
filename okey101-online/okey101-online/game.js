@@ -166,7 +166,7 @@ class Game {
       const ok = m.ts[j]; m.ts[j] = t; t.by = p; P.h[P.h.indexOf(t)] = ok;
       if (this.taken == t) this.taken = null;
       this.fx('tak');
-      if (ok.by != p) { this.P[ok.by].pen += 101; this.say(`${this.name(ok.by)} +101 ceza: masadaki okeyi ${this.name(p)} ${tn(t)} taşıyla aldı.`, 'fine'); }
+      if (ok.by != p && !(this.T && ok.by == (p + 2) % 4)) { this.P[ok.by].pen += 101; this.say(`${this.name(ok.by)} +101 ceza: masadaki okeyi ${this.name(p)} ${tn(t)} taşıyla aldı.`, 'fine'); }
       return 1;
     }
     const side = this.sideFor(m, t, want);
