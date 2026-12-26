@@ -373,7 +373,7 @@ class Game {
   // Bir koltuğun görebileceği durum: yalnızca kendi taşları gider.
   view(me) {
     const s = { phase: this.phase, me, N: this.N, T: this.T, H: this.H, HP: this.HP || [], HO: this.HO || [], log: this.log, result: this.result,
-      seats: this.seats.map((x, i) => ({ name: this.name(i), bot: !x, online: !!(x && x.online) })) };
+      seats: this.seats.map((x, i) => ({ name: this.name(i), bot: !x, online: !!(x && x.online), voice: (x && x.voice) || 0, muted: !!(x && x.muted) })) };
     if (this.phase == 'lobby') return s;
     const tile = t => t && { id: t.id, c: t.c, n: t.n, w: t.w, fake: t.fake };
     return { ...s, ind: tile(this.ind), deck: this.deck.length, turn: this.turn, drawn: this.drawn,

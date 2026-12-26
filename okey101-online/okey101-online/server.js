@@ -6,6 +6,11 @@ const PORT = process.env.PORT || 3000;
 const PAGE = path.join(__dirname, 'public', 'index.html');
 // Sayfa bir kez okunur ve sıkıştırılır: her girişte diskten okunmaz, telefonda daha hızlı iner.
 const HTML = fs.readFileSync(PAGE), GZ = zlib.gzipSync(HTML);
+// Sesli sohbet: ses oyuncular arasında doğrudan akar (WebRTC), sunucu yalnızca tanıştırır.
+// Bazı mobil ağlarda doğrudan bağlantı kurulamaz; o zaman TURN_URL, TURN_USER, TURN_PASS değişkenleri tanımlanır.
+const ICE = [{ urls: 'stun:stun.l.google.com:19302' }];
+if (process.env.TURN_URL) ICE.push({ urls: process.env.TURN_URL.split(','), username: process.env.TURN_USER, credential: process.env.TURN_PASS });
+let voiceSeq = 0;
 const rooms = new Map(); // kod -> {game, streams:Set, idleSince}
 
 const clean = (s, max) => String(s ?? '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, max);
@@ -56,6 +61,20 @@ function api(route, d) {
     return { code: room.code, token };
   }
   if (route != '/api/act' || seat < 0) return { error: 'Bu odada değilsin.', gone: true };
+
+  if (d.a == 'rtc') { // bağlantı bilgisini yalnızca karşıdaki oyuncuya ilet
+    const from = g.seats[seat].voice, to = g.seats.findIndex(s => s && s.voice && s.voice === d.to);
+    if (from && to >= 0 && (d.type == 'offer' || d.type == 'answer') && typeof d.sdp == 'string')
+      for (const c of room.streams) if (c.seat === to) send(c.res, 'rtc', { from, type: d.type, sdp: d.sdp });
+    return {};
+  }
+  if (d.a == 'voice') {
+    const me = g.seats[seat];
+    me.voice = d.on ? me.voice || ++voiceSeq : 0;
+    me.muted = !!d.muted;
+    broadcast(room);
+    return { ice: ICE };
+  }
 
   const host = seat === hostSeat(g);
   let error;
@@ -111,6 +130,7 @@ http.createServer((req, res) => {
       const s = g.seats.indexOf(player);
       if (s >= 0 && ![...room.streams].some(c => c.seat === s)) {
         player.online = false;
+        player.voice = 0;
         if (g.phase == 'play' && g.turn === s) g.schedule();
       }
       room.idleSince = Date.now();
@@ -120,7 +140,7 @@ http.createServer((req, res) => {
   }
   if (req.method == 'POST' && url.pathname.startsWith('/api/')) {
     let body = '';
-    req.on('data', c => { body += c; if (body.length > 4000) req.destroy(); });
+    req.on('data', c => { body += c; if (body.length > 20000) req.destroy(); });
     req.on('end', () => {
       let out;
       try { out = api(url.pathname, JSON.parse(body || '{}') || {}); }
