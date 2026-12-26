@@ -132,7 +132,7 @@ function apply(n){
  drawLog();render()}
 function syncRack(){const have=new Map(V.hand.map(t=>[t.id,t])),holes=[];
  slots=slots.map((id,i)=>{if(id!==null&&!have.has(id)){holes.push(i);return null}return id});
- if(slots.every(id=>id===null)){V.hand.forEach((t,i)=>slots[i]=t.id);return}
+ if(slots.every(id=>id===null)){V.hand.forEach((t,i)=>slots[i]=t.id);arrange(seriesFor(V.hand));return} // el dizili gelir
  const fresh=V.hand.filter(t=>!slots.includes(t.id));
  for(const t of fresh){let i=holes.length?holes.shift():slots.lastIndexOf(null);if(i<0)i=slots.indexOf(null);slots[i]=t.id}
  if(fresh.length&&pending!==null){insertAt(slots,fresh[0].id,pending);pending=null;act('rack',{groups:groupIds()})}}
@@ -151,8 +151,9 @@ function meldV(ts){const r=ts.filter(t=>!t.w),L=ts.length;if(L<3||!r.length)retu
 const isPair=ts=>ts.length==2&&(ts.some(t=>t.w||isGos(t))||(ts[0].c==ts[1].c&&ts[0].n==ts[1].n));
 function groups(){const out=[];for(let r=0;r<32;r+=16){let a=[];for(let i=r;i<r+16;i++){const t=slots[i]!==null&&tileById(slots[i]);if(t)a.push(t);if(!t||i==r+15){if(a.length)out.push(a);a=[]}}}return out}
 const groupIds=()=>groups().map(g=>g.map(t=>t.id));
-function bestSeries(h){const W=h.filter(t=>t.w),R=h.filter(t=>!t.w),C=[];
- const add=a=>{const v=meldV(a);if(v)C.push({ts:a,v})};
+function bestSeries(h,split){const W=h.filter(t=>t.w),R=h.filter(t=>!t.w),C=[];
+ const push=a=>{const v=meldV(a);if(v)C.push({ts:a,v})};
+ const add=a=>{const n=a.filter(t=>t.w).length;if(split&&n>1)return;push(a);if(n==1&&W[1]&&a.includes(W[0]))push(a.map(t=>t==W[0]?W[1]:t))};
  for(let c=0;c<4;c++)for(let s=1;s<12;s++){const a=[];let w=0;for(let n=s;n<14;n++){const t=R.find(t=>t.c==c&&t.n==n);if(t)a.push(t);else if(w<W.length)a.push(W[w++]);else break;if(a.length>2&&a.length<6)add([...a])}}
  for(let n=1;n<14;n++){const u=[0,1,2,3].map(c=>R.find(t=>t.n==n&&t.c==c)).filter(Boolean);
   for(let m=1;m<16;m++){const a=u.filter((_,i)=>m>>i&1);if(a.length!=[1,2,4,8].filter(b=>m&b).length)continue;add(a);if(W[0])add([...a,W[0]]);if(W[1])add([...a,...W])}}
@@ -160,6 +161,8 @@ function bestSeries(h){const W=h.filter(t=>t.w),R=h.filter(t=>!t.w),C=[];
  let best=[],bv=0,nodes=0;const used=new Set();
  (function go(i,cur,v){if(v>bv){bv=v;best=[...cur]}for(;i<C.length&&nodes<25000;i++){const x=C[i];if(x.ts.some(t=>used.has(t)))continue;nodes++;x.ts.forEach(t=>used.add(t));cur.push(x.ts);go(i+1,cur,v+x.v);cur.pop();x.ts.forEach(t=>used.delete(t))}})(0,[],0);
  return best}
+// seri diziliş: iki okey ayrı perlere; yalnızca birlikteyken 101 oluyorsa birlikte kalır
+const seriesFor=h=>{const v=g=>g.reduce((s,x)=>s+meldV(x),0),a=bestSeries(h,1),b=bestSeries(h);return v(a)<101&&v(b)>=101?b:a};
 function pairList(h){const wild=t=>t.w||isGos(t),rest=h.filter(t=>!wild(t)),W=h.filter(wild),g=[];
  for(let i=0;i<rest.length;i++){const j=rest.findIndex((u,k)=>k>i&&u.c==rest[i].c&&u.n==rest[i].n);if(j>0){g.push([rest[i],rest[j]]);rest.splice(j,1);rest.splice(i--,1)}}
  rest.sort((a,b)=>b.n-a.n);while(W.length&&rest.length)g.push([rest.shift(),W.pop()]);if(W.length>1)g.push(W.splice(0,2));return g}
@@ -231,7 +234,7 @@ const acts={
  begin:()=>act('start'),next:()=>act('next'),tolobby:()=>act('lobby'),
  draw:()=>act('draw'),undo:()=>act('undo'),back:()=>act('back'),work:()=>act('autowork'),
  open:()=>act('open',{groups:groupIds()}),pair:()=>act('open',{pair:1,groups:groupIds()}),pwork:()=>act('pairwork',{groups:groupIds()}),
- sort:()=>arrange(bestSeries(V.hand)),psort:()=>arrange(pairList(V.hand).filter(V.players[V.me].open==1?strictPair:isPair)),
+ sort:()=>arrange(seriesFor(V.hand)),psort:()=>arrange(pairList(V.hand).filter(V.players[V.me].open==1?strictPair:isPair)),
  mute:()=>{mute=mute?0:1;store('okeyMute',mute);render();snd('tak')},
  scores:()=>{showT=!showT;chat.hidden=true;render()},
  chat:()=>{chat.hidden=!chat.hidden;U=0;render();if(!chat.hidden){log.scrollTop=log.scrollHeight;box.focus()}}};
