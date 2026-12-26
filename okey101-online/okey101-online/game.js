@@ -16,39 +16,28 @@ function set(ts) {
   return { type: 'set', v: r[0].n * ts.length };
 }
 const meld = ts => run(ts) || set(ts);
-function bestMelds(h) {
-  const W = h.filter(t => t.w), R = h.filter(t => !t.w), C = [];
-  const push = a => { const m = meld(a); if (m) C.push({ ts: a, v: m.v }); };
-  const add = a => { push(a); if (W[1] && a.filter(t => t.w).length == 1 && a.includes(W[0])) push(a.map(t => t == W[0] ? W[1] : t)); };
-  for (let c = 0; c < 4; c++) for (let s = 1; s < 12; s++) {
-    const a = []; let w = 0;
-    for (let n = s; n < 14; n++) {
-      const t = R.find(t => t.c == c && t.n == n);
-      if (t) a.push(t); else if (w < W.length) a.push(W[w++]); else break;
-      if (a.length > 2 && a.length < 6) add([...a]);
-    }
-  }
-  for (let n = 1; n < 14; n++) {
-    const u = [0, 1, 2, 3].map(c => R.find(t => t.n == n && t.c == c)).filter(Boolean);
-    for (let m = 1; m < 16; m++) {
-      const a = u.filter((_, i) => m >> i & 1);
-      if (a.length != [1, 2, 4, 8].filter(b => m & b).length) continue;
-      add(a); if (W[0]) add([...a, W[0]]); if (W[1]) add([...a, ...W]);
-    }
-  }
-  C.sort((a, b) => b.v / b.ts.length - a.v / a.ts.length || b.v - a.v);
-  let best = [], bv = 0, nodes = 0; const used = new Set();
-  (function go(i, cur, v) {
-    if (v > bv) { bv = v; best = [...cur]; }
-    for (; i < C.length && nodes < 25000; i++) {
-      const x = C[i]; if (x.ts.some(t => used.has(t))) continue;
-      nodes++; x.ts.forEach(t => used.add(t)); cur.push(x.ts);
-      go(i + 1, cur, v + x.v);
-      cur.pop(); x.ts.forEach(t => used.delete(t));
-    }
-  })(0, [], 0);
-  return { g: best, v: bv };
-}
+// Per arama: her taşın kaç kopyası olduğunu sayar, böylece eş taşlar ayrı perlere girebilir.
+// most=1: en çok taşı perlere koy (eşitse toplamı büyük olan); most=0: en büyük toplam. split: iki okey aynı pere girmez.
+function solve(h,split,most){
+ const P=Array.from({length:52},()=>[]),W=[];for(const t of h)t.w?W.push(t):P[t.c*13+t.n-1].push(t);
+ const cnt=P.map(a=>a.length),at=cnt.map(()=>[]),maxW=split?Math.min(1,W.length):W.length;
+ const add=(slots,v)=>{const k=slots.filter(x=>x>=0),w=slots.length-k.length;if(!k.length||w>maxW||k.some(x=>!cnt[x]))return;at[Math.min(...k)].push({slots,k,w,s:most?slots.length*1000+v:v*100+slots.length,v})};
+ // okey (-1) pere konabilecek her yerde denenir
+ const wild=(a,v,from=0,used=0)=>{add(a,v);if(used<W.length)for(let i=from;i<a.length;i++){const b=a.slice();b[i]=-1;wild(b,v,i+1,used+1)}};
+ for(let c=0;c<4;c++)for(let s=1;s<=11;s++)for(let L=3;L<=5&&s+L-1<=13;L++)wild(Array.from({length:L},(_,i)=>c*13+s+i-1),L*s+L*(L-1)/2);
+ for(let n=1;n<=13;n++)for(let m=1;m<16;m++){const a=[0,1,2,3].filter(c=>m>>c&1).map(c=>c*13+n-1);
+  for(let w=0;w<=maxW;w++){const L=a.length+w;if(L>=3&&L<=4)add([...a,...Array(w).fill(-1)],n*L)}}
+ const memo=new Map();
+ const go=(i,w)=>{while(i<52&&!cnt[i])i++;if(i==52)return{s:0};
+  const key=String.fromCharCode(i,w,...cnt.slice(i));let r=memo.get(key);if(r)return r;
+  cnt[i]--;r={s:go(i,w).s,i};cnt[i]++; // bu kopyayı per dışında bırak
+  for(const m of at[i]){if(m.w>w||m.k.some(x=>!cnt[x]))continue;m.k.forEach(x=>cnt[x]--);const s=go(i,w-m.w).s+m.s;m.k.forEach(x=>cnt[x]++);if(s>r.s)r={s,i,m}}
+  memo.set(key,r);return r};
+ const g=[],use=P.map(a=>a.slice()),ws=W.slice();let v=0,i=0,w=W.length;
+ for(;;){const r=go(i,w);if(r.i===undefined)break;i=r.i;
+  if(r.m){g.push(r.m.slots.map(x=>x<0?ws.pop():use[x].pop()));v+=r.m.v;r.m.k.forEach(x=>cnt[x]--);w-=r.m.w}else{cnt[i]--;use[i].pop()}}
+ return{g,v}}
+const bestMelds = (h, split, most) => solve(h, split, most);
 
 class Game {
   // onChange: durum değişti. onFx(ses, koltuk): ses efekti (koltuk yoksa herkese).
