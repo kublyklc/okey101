@@ -18,7 +18,8 @@ function set(ts) {
 const meld = ts => run(ts) || set(ts);
 function bestMelds(h) {
   const W = h.filter(t => t.w), R = h.filter(t => !t.w), C = [];
-  const add = a => { const m = meld(a); if (m) C.push({ ts: a, v: m.v }); };
+  const push = a => { const m = meld(a); if (m) C.push({ ts: a, v: m.v }); };
+  const add = a => { push(a); if (W[1] && a.filter(t => t.w).length == 1 && a.includes(W[0])) push(a.map(t => t == W[0] ? W[1] : t)); };
   for (let c = 0; c < 4; c++) for (let s = 1; s < 12; s++) {
     const a = []; let w = 0;
     for (let n = s; n < 14; n++) {
