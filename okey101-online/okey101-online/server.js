@@ -1,9 +1,11 @@
 // Bağımlılık yok: node server.js
-const http = require('http'), fs = require('fs'), path = require('path'), crypto = require('crypto');
+const http = require('http'), fs = require('fs'), path = require('path'), crypto = require('crypto'), zlib = require('zlib');
 const { Game } = require('./game');
 
 const PORT = process.env.PORT || 3000;
 const PAGE = path.join(__dirname, 'public', 'index.html');
+// Sayfa bir kez okunur ve sıkıştırılır: her girişte diskten okunmaz, telefonda daha hızlı iner.
+const HTML = fs.readFileSync(PAGE), GZ = zlib.gzipSync(HTML);
 const rooms = new Map(); // kod -> {game, streams:Set, idleSince}
 
 const clean = (s, max) => String(s ?? '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, max);
@@ -88,8 +90,9 @@ function api(route, d) {
 http.createServer((req, res) => {
   const url = new URL(req.url, 'http://x');
   if (req.method == 'GET' && url.pathname == '/') {
-    res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
-    return fs.createReadStream(PAGE).pipe(res);
+    const gz = /\bgzip\b/.test(req.headers['accept-encoding'] || '');
+    res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache', vary: 'accept-encoding', ...(gz && { 'content-encoding': 'gzip' }) });
+    return res.end(gz ? GZ : HTML);
   }
   if (req.method == 'GET' && url.pathname == '/api/stream') {
     const room = rooms.get(url.searchParams.get('code')), token = url.searchParams.get('token');

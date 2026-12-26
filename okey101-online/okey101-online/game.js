@@ -85,8 +85,11 @@ class Game {
     const p = this.turn, ms = !this.seats[p] ? 900 : !this.seats[p].online ? 15000 : 60000;
     this.deadline = Date.now() + ms; this.total = ms;
     this.timer = setTimeout(() => {
-      if (this.auto(p) && !this.taken && (!this.drawn || this.first)) this.bot(); else this.timeUp();
-      this.onChange();
+      // bir hata çıkarsa sunucu (ve bütün odalar) kapanmasın; sıra yeniden denenir
+      try {
+        if (this.auto(p) && !this.taken && (!this.drawn || this.first)) this.bot(); else this.timeUp();
+        this.onChange();
+      } catch (e) { console.error(e); this.schedule(); }
     }, ms);
   }
   stop() { clearTimeout(this.timer); }
