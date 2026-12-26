@@ -286,6 +286,8 @@ class Game {
       const why = t.w ? 'okey atıldı.' : `işlek taş atıldı (${tn(t)} ` + (this.table.some(m => this.fits(m, t)) ? 'masaya işlenebiliyordu).' : 'masadaki okeyi alabiliyordu).');
       this.say(`${this.name(p)} +101 ceza: ${why}`, 'fine');
     }
+    // ortadaki son taşı çeken oyuncu taşını atınca el biter, sıra geçmez
+    if (!this.deck.length) return void this.end(-1);
     this.next();
   }
   next() { this.tno++; this.turn = (this.turn + 1) % 4; this.drawn = 0; this.schedule(); this.fx('bell', this.turn); }
