@@ -288,7 +288,7 @@ class Game {
     this.snapshot = null; this.tk = null; this.first = 0; this.fx('tak');
     this.remove(p, [t]); this.P[p].pile.push(t);
     if (!this.P[p].h.length) return void this.end(p, t.w);
-    if (!this.isGos(t) && (t.w || this.isler(t))) {
+    if (t.w || this.isler(t)) {
       this.P[p].pen += 101;
       const why = t.w ? 'okey atıldı.' : `işlek taş atıldı (${tn(t)} ` + (this.table.some(m => this.fits(m, t)) ? 'masaya işlenebiliyordu).' : 'masadaki okeyi alabiliyordu).');
       this.say(`${this.name(p)} +101 ceza: ${why}`, 'fine');
@@ -353,7 +353,7 @@ class Game {
     }
     this.claim(p);
     const keep = new Set([...bestMelds(P.h).g, ...pr].flat());
-    const score = t => (t.w ? 100 : 0) + (!this.isGos(t) && this.isler(t) ? 50 : 0) + (keep.has(t) ? 20 : 0)
+    const score = t => (t.w ? 100 : 0) + (this.isler(t) ? 50 : 0) + (keep.has(t) ? 20 : 0)
       + P.h.filter(u => u != t && ((u.n == t.n && u.c != t.c) || (u.c == t.c && Math.abs(u.n - t.n) < 3))).length * 3 - t.n / 10;
     this.taken = null;
     this.discard(p, [...P.h].sort((x, y) => score(x) - score(y))[0]);
