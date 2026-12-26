@@ -120,16 +120,17 @@ function connect(a){auth=a;store('okey:'+a.code,a.token);history.replaceState(nu
  es=new EventSource(`/api/stream?code=${a.code}&token=${a.token}`);
  es.addEventListener('state',e=>{const n=JSON.parse(e.data);apply(n)});
  es.addEventListener('fx',e=>snd(JSON.parse(e.data)));
+ es.addEventListener('rtc',e=>onRtc(JSON.parse(e.data)));
  es.onerror=async()=>{if(es.readyState!=2)return say('Bağlantı koptu, yeniden deneniyor…');
   const r=await post('/api/join',{code:a.code,token:a.token});
-  if(r.gone){store('okey:'+a.code,null);V=null;history.replaceState(null,'','/');start('Oda kapanmış. Yeni bir oda kurabilirsin.')}else if(!r.error)setTimeout(()=>connect(a),2000)}}
+  if(r.gone){voiceStop();store('okey:'+a.code,null);V=null;history.replaceState(null,'','/');start('Oda kapanmış. Yeni bir oda kurabilirsin.')}else if(!r.error)setTimeout(()=>connect(a),2000)}}
 function apply(n){
  if(msg.startsWith('Bağlantı'))msg='';
  if(V&&V.turn!==n.turn)msg='';
  V=n;got=Date.now();
  if(n.phase!=prevPhase){if(n.phase=='play'){slots=Array(32).fill(null);msg=''}if(n.phase=='handEnd'||n.phase=='over'){showT=0;chat.hidden=true}prevPhase=n.phase}
  if(n.hand)syncRack();
- drawLog();render()}
+ drawLog();render();voiceSync()}
 function syncRack(){const have=new Map(V.hand.map(t=>[t.id,t])),holes=[];
  slots=slots.map((id,i)=>{if(id!==null&&!have.has(id)){holes.push(i);return null}return id});
  if(slots.every(id=>id===null)){V.hand.forEach((t,i)=>slots[i]=t.id);arrange(seriesFor(V.hand));return} // el dizili gelir
@@ -192,10 +193,12 @@ function start(err=''){const code=new URLSearchParams(location.search).get('oda'
 async function enter(route,data){const name=document.getElementById('nm').value.trim();store('okeyName',name);const r=await post(route,{name,...data});if(r.error)return start(r.error);connect({code:r.code,token:r.token});return 1}
 function lobby(){const host=V.host==V.me,link=location.origin+'/?oda='+V.code;
  return`<div class="a ov">${fsBtn('fsb')}<h2>Oda ${V.code}</h2><div class="lnk"><input readonly value="${esc(link)}" aria-label="Davet linki"><button data-a="copy">Linki kopyala</button></div><p>${esc(msg)}</p>
- <div class="seats">${[0,2,1,3].map(i=>{const s=V.seats[i];return`<button class="b" data-a="sit" data-seat="${i}">${V.T?(i%2?'B takımı: ':'A takımı: '):(i+1)+'. koltuk: '}${s.bot?'boş (bot)':esc(s.name)}${i==V.me?' (sen)':''}</button>`}).join('')}</div><small>Boş bir koltuğa tıklayarak yer değiştirebilirsin.</small>
+ <div class="seats">${[0,2,1,3].map(i=>{const s=V.seats[i];return`<button class="b" data-a="sit" data-seat="${i}">${V.T?(i%2?'B takımı: ':'A takımı: '):(i+1)+'. koltuk: '}${s.bot?'boş (bot)':esc(s.name)+vMark(i)}${i==V.me?' (sen)':''}</button>`}).join('')}</div><small>Boş bir koltuğa tıklayarak yer değiştirebilirsin.</small>
  <div><label>El sayısı <input id="el" type="number" min="1" max="50" value="${V.N}" ${host?'':'disabled'}></label> &nbsp; <label>Oyun türü <select id="es" ${host?'':'disabled'}><option value="0">Tek</option><option value="1" ${V.T?'selected':''}>Eşli</option></select></label></div>
+ ${vBtn()}
  ${host?'<button data-a="begin">Oyunu başlat</button>':'<p>Kurucunun oyunu başlatması bekleniyor.</p>'}</div>`}
 const nm=i=>esc(V.seats[i].name);
+const vBtn=()=>`<button class="b" data-a="voice">${vLabel()}</button>`;
 function table(){const rows=V.T?[`${nm(0)} + ${nm(2)}`,`${nm(1)} + ${nm(3)}`]:[0,1,2,3].map(nm),pts=r=>V.T?[r[0]+r[2],r[1]+r[3]]:r;
  const cells=(r,p,q=[0,0,0,0])=>{const c=pts(p),o=pts(q);return pts(r.map((v,i)=>v-p[i]+q[i])).map((v,k)=>v+(c[k]?` <small>+${c[k]} ceza</small>`:'')+(o[k]?` <small>-${o[k]} rekor</small>`:''))};
  const tot=pts([0,1,2,3].map(i=>V.H.reduce((a,r)=>a+r[i],0))),row=(h,r)=>`<tr><th>${h}</th>${r.map(v=>`<td>${v}</td>`).join('')}</tr>`;
@@ -209,7 +212,7 @@ function render(){if(!V)return;
  const name=(R,x,y)=>{const i=seat(R),p=V.players[i],on=V.turn==i&&playing,side=R%2;
   const info=[p.sv&&`seri ${p.sv}`,p.pc&&`${p.pc} çift`,p.pen&&`ceza ${p.pen}`].filter(Boolean).join(' · ');
   // yanlarda dikey şerit: isim, altında bilgiler; kendi kutunda isim yok
-  const h=(side?nm(i)+(!V.seats[i].bot&&!V.seats[i].online?' (koptu)':'')+(info?'\n'+info:''):R?[nm(i)+(!V.seats[i].bot&&!V.seats[i].online?' (koptu)':''),info].filter(Boolean).join(' · '):info)+(on?' '+ring():'');
+  const h=(side?nm(i)+vMark(i)+(!V.seats[i].bot&&!V.seats[i].online?' (koptu)':'')+(info?'\n'+info:''):R?[nm(i)+vMark(i)+(!V.seats[i].bot&&!V.seats[i].online?' (koptu)':''),info].filter(Boolean).join(' · '):info)+(on?' '+ring():'');
   if(!h.trim())return'';
   return at(x,y,h.trim()).replace('class="a"',`class="a pl ${side?'side':R?'':'me'} ${on?'on':''}"`)};
  const side=(R,pos)=>name(R,0,245).replace('left:0px;',pos+'transform:translateY(-50%);');
@@ -230,7 +233,7 @@ function render(){if(!V)return;
  (V.taken?at(22,349,'<button class="b" data-a="back" style="width:62px;height:36px;padding:0;font-size:13px;line-height:15px">Geri<br>bırak</button>'):'')+
  at(166,438,`<button data-a="open">Seri aç</button> <button data-a="pair">Çift aç</button> <button data-a="work">Taşları işle</button> <button data-a="pwork">Çift işle</button> <button class="b" data-a="undo" ${V.canUndo?'':'disabled'}>Geri topla</button>`)+
  `<div id="rack" class="a">${slots.map((id,i)=>`<div class="sl" data-s="${i}">${id!==null&&tileById(id)?tile(tileById(id),'data-h="1"'):''}</div>`).join('')}</div>`+
- '<div class="a top">'+`<button class="b" data-a="chat">Sohbet${U?` (${U})`:''}</button>`+'<button class="b" data-a="scores">Skor tablosu</button>'+'<button class="b" data-a="menu">Menü</button>'+'</div>'+
+ '<div class="a top">'+vBtn()+`<button class="b" data-a="chat">Sohbet${U?` (${U})`:''}</button>`+'<button class="b" data-a="scores">Skor tablosu</button>'+'<button class="b" data-a="menu">Menü</button>'+'</div>'+
  (showT?`<div class="a ov"><h2>Skor tablosu (${V.H.length}/${V.N} el tamamlandı)</h2>${table().html}<button data-a="scores">Oyuna dön</button></div>`:V.phase!='play'?ending():'');const r=S.querySelector('.runs');if(r)r.scrollTop=sc}
 setInterval(()=>{if(!V||V.phase!='play')return;const l=left();paint();if(V.turn==V.me&&l&&l<=10&&l!=lt){lt=l;snd('tick')}},250);
 
@@ -247,6 +250,7 @@ const acts={
  draw:()=>act('draw'),undo:()=>act('undo'),back:()=>act('back'),work:()=>act('autowork'),
  open:()=>act('open',{groups:groupIds()}),pair:()=>act('open',{pair:1,groups:groupIds()}),pwork:()=>act('pairwork',{groups:groupIds()}),
  sort:()=>arrange(seriesFor(V.hand)),psort:()=>arrange(pairList(V.hand).filter(V.players[V.me].open==1?strictPair:isPair)),
+ voice:voiceToggle,
  mute:()=>{mute=mute?0:1;store('okeyMute',mute);render();snd('tak')},
  scores:()=>{showT=!showT;chat.hidden=true;render()},
  chat:()=>{chat.hidden=!chat.hidden;U=0;render();if(!chat.hidden){log.scrollTop=log.scrollHeight;box.focus()}}};
@@ -275,19 +279,49 @@ async function toggleFs(b){const d=document.documentElement;try{if(fsEl())await(
  else{await(d.requestFullscreen||d.webkitRequestFullscreen).call(d);screen.orientation?.lock?.('landscape').catch(()=>{})}}catch(e){b.textContent='Tarayıcı izin vermiyor'}}
 document.addEventListener('click',e=>{const b=e.target.closest?.('[data-fs]');if(b)toggleFs(b)},true);
 for(const n of ['fullscreenchange','webkitfullscreenchange'])document.addEventListener(n,()=>document.querySelectorAll('[data-fs]').forEach(b=>b.textContent=fsEl()?'Tam ekrandan çık':'Tam ekran'));
+// ---- sesli sohbet: her oyuncu diğerleriyle doğrudan bağlanır ----
+let mic=null,muted=false,iceList=[],announcing=false;const peers=new Map();
+const vLabel=()=>!mic?'🎤 Sesli sohbet':muted?'🔇 Mikrofon kapalı':'🎤 Mikrofon açık';
+const vMark=i=>V.seats[i].voice?(V.seats[i].muted?' 🔇':' 🎤'):'';
+async function announce(){if(announcing||!auth)return;announcing=true;try{const r=await post('/api/act',{...auth,a:'voice',on:1,muted});if(r.ice)iceList=r.ice}finally{announcing=false}voiceSync()}
+async function voiceToggle(){
+ if(!mic){if(!navigator.mediaDevices?.getUserMedia)return say('Bu tarayıcıda mikrofon kullanılamıyor.');
+  try{mic=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}})}catch(e){return say('Mikrofona izin verilmedi. Tarayıcı ayarlarından izin ver.')}
+  muted=false;const r=await post('/api/act',{...auth,a:'voice',on:1});iceList=r.ice||[];voiceSync()}
+ else{muted=!muted;mic.getAudioTracks().forEach(t=>t.enabled=!muted);await announce()}
+ if(V)render()}
+function dropPeer(id){const p=peers.get(id);if(!p)return;peers.delete(id);clearTimeout(p.timer);p.pc.close();p.au.srcObject=null}
+function voiceStop(tell){if(!mic)return;mic.getTracks().forEach(t=>t.stop());mic=null;[...peers.keys()].forEach(dropPeer);if(tell&&auth)post('/api/act',{...auth,a:'voice',on:0});if(V)render()}
+function makePeer(id){const pc=new RTCPeerConnection({iceServers:iceList}),au=new Audio();au.autoplay=true;const p={pc,au};peers.set(id,p);
+ mic.getTracks().forEach(t=>pc.addTrack(t,mic));pc.ontrack=e=>{au.srcObject=e.streams[0];au.play().catch(()=>{})};
+ const retry=()=>{if(peers.get(id)!==p)return;dropPeer(id);setTimeout(voiceSync,2000)};
+ p.timer=setTimeout(()=>{if(pc.connectionState!='connected'){say('Bir oyuncuyla ses bağlantısı kurulamadı, tekrar deneniyor.');retry()}},20000);
+ pc.onconnectionstatechange=()=>{if(pc.connectionState=='failed')retry()};return p}
+// tüm adaylar tek seferde gönderilir: en çok 3 sn beklenir
+const gathered=pc=>new Promise(ok=>{if(pc.iceGatheringState=='complete')return ok();pc.addEventListener('icegatheringstatechange',()=>pc.iceGatheringState=='complete'&&ok());setTimeout(ok,3000)});
+async function signal(id,p,type){await p.pc.setLocalDescription(type=='offer'?await p.pc.createOffer():await p.pc.createAnswer());await gathered(p.pc);
+ if(peers.get(id)===p)await post('/api/act',{...auth,a:'rtc',to:id,type,sdp:p.pc.localDescription.sdp})}
+function voiceSync(){if(!mic||!V)return;const me=V.seats[V.me].voice;if(!me)return void announce(); // bağlantı koptuysa yeniden katıl
+ const live=new Set(V.seats.filter((s,i)=>i!=V.me&&s.voice).map(s=>s.voice));
+ for(const id of [...peers.keys()])if(!live.has(id))dropPeer(id);
+ for(const id of live)if(!peers.has(id)&&me>id)signal(id,makePeer(id),'offer').catch(()=>dropPeer(id))}
+async function onRtc({from,type,sdp}){if(!mic)return;try{
+ if(type=='offer'){dropPeer(from);const p=makePeer(from);await p.pc.setRemoteDescription({type,sdp});await signal(from,p,'answer')}
+ else{const p=peers.get(from);if(p&&p.pc.signalingState=='have-local-offer')await p.pc.setRemoteDescription({type,sdp})}}catch(e){dropPeer(from)}}
+addEventListener('click',()=>peers.forEach(p=>p.au.paused&&p.au.srcObject&&p.au.play().catch(()=>{})));
 // Menü ve ayarlar: oyun ekranı yenilense de açık kalsın diye masanın dışında durur
 const mbox=document.createElement('div');mbox.id='mbox';mbox.hidden=true;document.body.append(mbox);
 let mview='main',sure=0;
-function drawMenu(){mbox.innerHTML=mview=='main'?`<button data-m="home">${sure?'Emin misin? Oyun biter':'Ana Menü'}</button><button class="b" data-m="set">Ayarlar</button>${fsBtn()}`
+function drawMenu(){mbox.innerHTML=mview=='main'?`<button data-m="home">${sure?'Emin misin? Oyun biter':'Ana Menü'}</button><button class="b" data-m="set">Ayarlar</button>${fsBtn()}${mic?'<button class="b" data-m="voff">Sesli sohbetten çık</button>':''}`
  :`<strong>Ayarlar</strong><button data-m="mute">${mute?'Ses kapalı':'Ses açık'}</button><label for="vol">Ses düzeyi: <b id="volv">${volume}</b></label><input id="vol" type="range" min="0" max="100" value="${volume}"><button class="b" data-m="back">Geri</button>`}
 mbox.onclick=e=>{const m=e.target.closest('[data-m]')?.dataset.m;if(!m)return;
- if(m=='home'){if(sure){mbox.hidden=true;return goHome()}sure=1}else if(m=='set'){mview='set';sure=0}else if(m=='back')mview='main';
+ if(m=='home'){if(sure){mbox.hidden=true;return goHome()}sure=1}else if(m=='set'){mview='set';sure=0}else if(m=='back')mview='main';else if(m=='voff'){voiceStop(1);mbox.hidden=true;return}
  else{mute=mute?0:1;try{localStorage.setItem('okeyMute',mute)}catch(e){}snd('tak')}drawMenu()};
 mbox.oninput=e=>{if(e.target.id!='vol')return;volume=+e.target.value;mbox.querySelector('#volv').textContent=volume;try{localStorage.setItem('okeyVol',volume)}catch(e){}};
 mbox.onchange=()=>snd('tak');
 acts.menu=()=>{mbox.hidden=!mbox.hidden;mview='main';sure=0;chat.hidden=true;drawMenu()};
 for(const k of ['chat','scores']){const f=acts[k];acts[k]=()=>{mbox.hidden=true;f()}}
-async function goHome(){const a=auth;await act('leave');es?.close();es=null;V=null;auth=null;store('okey:'+a.code,null);
+async function goHome(){const a=auth;voiceStop(1);await act('leave');es?.close();es=null;V=null;auth=null;store('okey:'+a.code,null);
  msg='';showT=0;seen=0;U=0;prevPhase='';log.textContent='';chat.hidden=true;history.replaceState(null,'','/');start()}
 // Sayfa yenilenirse aynı koltuğa dön.
 (async()=>{const code=(new URLSearchParams(location.search).get('oda')||'').toUpperCase(),token=code&&store('okey:'+code);
