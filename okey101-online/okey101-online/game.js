@@ -167,7 +167,7 @@ class Game {
     if (!P.open) return 0;
     if (j >= 0) {
       this.snap();
-      const ok = m.ts[j]; m.ts[j] = t; t.by = p; P.h[P.h.indexOf(t)] = ok;
+      const ok = m.ts[j]; m.ts[j] = t; t.by = p; ok.got = p; P.h[P.h.indexOf(t)] = ok;
       if (this.taken == t) this.taken = null;
       this.fx('tak');
       if (ok.by != p && !(this.T && ok.by == (p + 2) % 4)) { this.P[ok.by].pen += 101; this.say(`${this.name(ok.by)} +101 ceza: masadaki okeyi ${this.name(p)} ${tn(t)} taşıyla aldı.`, 'fine'); }
@@ -358,17 +358,22 @@ class Game {
 
   end(win, okey) {
     this.stop(); this.phase = 'handEnd';
-    const x = okey ? 2 : 1;
+    const cift = win >= 0 && this.P[win].open == 2, x = (okey ? 2 : 1) * (cift ? 2 : 1); // okeyle ve çiftten bitiş ayrı ayrı 2 kat
     // kafadan: kimse açmamışken oyuncu aynı turda açıp bitirdi (eşin payı 0)
     const kafa = win >= 0 && this.P[win].at == this.tno && this.P.every((P, i) => i == win || !P.open), K4 = 404 * x;
     // eşi biten oyuncuya elindeki taşlar da el açmama cezası da yazılmaz (diğer cezaları kalır)
     const mate = i => this.T && win >= 0 && i == (win + 2) % 4;
+    // masadan alınan okey açılmadan rakip biterse taş puanına ek 101 ceza (okeyle/çiftten bitişte katlanır)
+    const got = (t, i) => t.w && t.got === i;
+    const cz = this.P.map((P, i) => win >= 0 && i != win && !mate(i) ? 101 * x * P.h.filter(t => got(t, i)).length : 0);
+    this.P.forEach((P, i) => P.pen += cz[i]);
     const sc = this.P.map((P, i) => (mate(i) ? 0 : kafa ? (i == win ? -K4 : K4) : i == win ? -101 * x
-      : x * (!P.open ? 202 : P.h.reduce((a, t) => a + (t.w ? 101 : t.n), 0) * (P.open == 2 ? 2 : 1))) + P.pen - P.odul);
+      : x * (!P.open ? 202 : P.h.reduce((a, t) => a + (t.w && !got(t, i) ? 101 : t.n), 0) * (P.open == 2 ? 2 : 1))) + P.pen - P.odul);
     this.HO.push(this.P.map(P => P.odul));
+    cz.forEach((v, i) => { if (v) this.say(`${this.name(i)} +${v} ceza: masadan aldığı okeyi açmadı.`, 'fine'); });
     this.P.forEach((P, i) => { if (P.odul) this.say(`${this.name(i)} -101 rekor: ${P.pc >= 7 ? '7 ve üstü çift' : '150 ve üstü seri'} açtı.`); });
-    this.H.push(sc); this.HP.push(this.P.map(P => P.pen)); this.result = { win, okey: !!okey, kafa }; this.fx('end');
-    this.say(`${win < 0 ? 'Orta bitti' : this.name(win) + (kafa ? ' kafadan bitirdi' : ' eli bitirdi')}${okey ? (kafa ? ' (okeyle)' : ' (okeyle: puanlar 2 kat)') : ''}.`);
+    this.H.push(sc); this.HP.push(this.P.map(P => P.pen)); this.result = { win, okey: !!okey, cift, kafa }; this.fx('end');
+    this.say(`${win < 0 ? 'Orta bitti' : this.name(win) + (kafa ? ' kafadan bitirdi' : ' eli bitirdi')}${okey ? (kafa ? ' (okeyle)' : ' (okeyle: puanlar 2 kat)') : ''}${cift ? ' (çiftten: puanlar 2 kat)' : ''}.`);
     this.P.forEach((P, i) => { if (i != win && !P.open && !mate(i)) this.say(`${this.name(i)} +${kafa ? K4 : 202 * x} ceza: ${kafa ? 'kafadan bitildi' : 'el açmadı'}.`, 'fine'); });
     if (this.H.length >= this.N) this.phase = 'over';
   }
