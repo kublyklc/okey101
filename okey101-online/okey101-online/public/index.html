@@ -189,7 +189,7 @@ function table(){const rows=V.T?[`${nm(0)} + ${nm(2)}`,`${nm(1)} + ${nm(3)}`]:[0
  const tot=pts([0,1,2,3].map(i=>V.H.reduce((a,r)=>a+r[i],0))),row=(h,r)=>`<tr><th>${h}</th>${r.map(v=>`<td>${v}</td>`).join('')}</tr>`;
  return{rows,tot,html:`<div class="tb"><table>${row('El',rows)}${V.H.map((r,i)=>row(i+1,cells(r,V.HP[i],V.HO?.[i]))).join('')}${row('Toplam',tot)}</table></div>`}}
 function ending(){const T=table(),r=V.result,done=V.phase=='over',min=Math.min(...T.tot),host=V.host==V.me;
- return`<div class="a ov"><h2>${r.win<0?'Orta bitti':nm(r.win)+(r.kafa?' kafadan bitirdi':' eli bitirdi')}${r.okey?' (okey ile)':''}</h2>${done?`<h2 style="color:#ffd45a">Oyunun kazananı: ${T.rows.filter((_,i)=>T.tot[i]==min).join(', ')} (${min} puan)</h2>`:''}${T.html}${host?`<button data-a="${done?'tolobby':'next'}">${done?'Yeni oyun':`Sonraki el (${V.H.length+1}/${V.N})`}</button>`:'<p>Kurucu bekleniyor.</p>'}</div>`}
+ return`<div class="a ov"><h2>${r.win<0?'Orta bitti':nm(r.win)+(r.kafa?' kafadan bitirdi':' eli bitirdi')}${r.okey?' (okey ile)':''}${r.cift?' (çiftten)':''}</h2>${done?`<h2 style="color:#ffd45a">Oyunun kazananı: ${T.rows.filter((_,i)=>T.tot[i]==min).join(', ')} (${min} puan)</h2>`:''}${T.html}${host?`<button data-a="${done?'tolobby':'next'}">${done?'Yeni oyun':`Sonraki el (${V.H.length+1}/${V.N})`}</button>`:'<p>Kurucu bekleniyor.</p>'}</div>`}
 const left=()=>Math.max(0,Math.ceil((V.left-(Date.now()-got))/1000));
 function render(){if(!V)return;
  if(V.phase=='lobby'){if(document.activeElement?.id!='el')S.innerHTML=lobby();return}
