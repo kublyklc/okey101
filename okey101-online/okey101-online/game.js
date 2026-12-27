@@ -61,7 +61,7 @@ class Game {
     for (let k = 0; k < 2; k++) D.push({ id: 104 + k, c: ind.c, n: on, fake: 1 });
     sh();
     this.ind = ind; this.deck = D;
-    this.P = [0, 1, 2, 3].map(i => ({ h: D.splice(0, i == st ? 22 : 21), open: 0, pen: 0, odul: 0, sv: 0, pc: 0, pile: [], groups: [] }));
+    this.P = [0, 1, 2, 3].map(i => ({ h: D.splice(0, i == st ? 22 : 21), open: 0, pen: 0, odul: 0, sv: 0, pc: 0, ilk: 0, pile: [], groups: [] }));
     this.table = []; this.tno = 0; this.turn = st; this.first = 1; this.drawn = 1; this.taken = null; this.tk = null; this.snapshot = null;
     this.phase = 'play'; this.result = null;
     this.say(`${this.H.length + 1}. el başladı. İlk taşı atan: ${this.name(st)}.`);
@@ -129,13 +129,13 @@ class Game {
   snap() {
     if (this.snapshot) return;
     const P = this.P[this.turn];
-    this.snapshot = { table: this.table.map(m => ({ ...m, ts: [...m.ts] })), h: [...P.h], open: P.open, sv: P.sv, pc: P.pc, odul: P.odul,
+    this.snapshot = { table: this.table.map(m => ({ ...m, ts: [...m.ts] })), h: [...P.h], open: P.open, sv: P.sv, pc: P.pc, ilk: P.ilk, odul: P.odul,
       pen: this.P.map(x => x.pen), taken: this.taken, tk: this.tk };
   }
   undo() {
     const u = this.snapshot; if (!u) return false;
     this.table = u.table; this.taken = u.taken; this.tk = u.tk;
-    Object.assign(this.P[this.turn], { h: u.h, open: u.open, sv: u.sv, pc: u.pc, odul: u.odul });
+    Object.assign(this.P[this.turn], { h: u.h, open: u.open, sv: u.sv, pc: u.pc, ilk: u.ilk, odul: u.odul });
     this.P.forEach((x, i) => x.pen = u.pen[i]);
     this.snapshot = null;
     this.say(`${this.name(this.turn)} taşlarını geri topladı. Bu turda bununla yazılan cezalar silindi.`);
@@ -153,6 +153,8 @@ class Game {
     }
     // rekor: el açtığı turda 150+ seri ya da 7+ çift indiren oyuncuya -101
     const Q = this.P[p];
+    // isim yanında gösterilen değer: yalnızca ilk açış
+    if (!Q.open && list.length) Q.ilk = pair ? Q.pc : Q.sv;
     if (Q.at == this.tno) Q.odul = Q.sv >= 150 || Q.pc >= 7 ? 101 : 0;
   }
   work(p, t, m, want) {
@@ -387,7 +389,7 @@ class Game {
       left: Math.max(0, this.deadline - Date.now()), total: this.total,
       taken: me == this.turn && !!this.taken, canUndo: me == this.turn && !!this.snapshot,
       hand: this.P[me].h.map(tile),
-      players: this.P.map(P => ({ open: P.open, pen: P.pen, sv: P.sv, pc: P.pc, top: tile(P.pile.at(-1)) })),
+      players: this.P.map(P => ({ open: P.open, pen: P.pen, sv: P.sv, pc: P.pc, ilk: P.ilk, top: tile(P.pile.at(-1)) })),
       table: this.table.map(m => ({ type: m.type, s: m.s, ts: m.ts.map(tile) })) };
   }
 }
