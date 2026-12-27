@@ -123,7 +123,7 @@ onresize=fit;fit();
 
 // ---- sunucu bağlantısı ----
 async function post(route,data){try{const r=await fetch(route,{method:'POST',body:JSON.stringify(data)});return await r.json()}catch(e){return{error:'Sunucuya ulaşılamadı.'}}}
-async function act(a,extra={}){const r=await post('/api/act',{...auth,a,...extra});if(r.error)say(r.error);else if(a!='rack'&&a!='chat')say('');return r}
+async function act(a,extra={}){if(waiting()&&(a=='draw'||a=='take'))return{error:'bekle'};const r=await post('/api/act',{...auth,a,...extra});if(r.error)say(r.error);else if(a!='rack'&&a!='chat')say('');return r}
 function say(m){msg=m;render()}
 function connect(a){auth=a;store('okey:'+a.code,a.token);history.replaceState(null,'','?oda='+a.code);
  es=new EventSource(`/api/stream?code=${a.code}&token=${a.token}`);
@@ -218,10 +218,10 @@ const left=()=>Math.max(0,Math.ceil((V.left-(Date.now()-got))/1000));
 function render(){if(!V)return;
  if(V.phase=='lobby'){if(document.activeElement?.id!='el')S.innerHTML=lobby();return}
  const me=V.me,seat=r=>(me+r)%4,mine=V.turn==me,playing=V.phase=='play',g=groups(),sum=g.reduce((a,x)=>a+meldV(x),0),pc=g.filter(V.players[V.me].open==1?strictPair:isPair).length;
- const name=(R,x,y)=>{const i=seat(R),p=V.players[i],on=V.turn==i&&playing,side=R%2;
+ const name=(R,x,y)=>{const i=seat(R),p=V.players[i],on=(holding()?(V.me+hold.p)%4:V.turn)==i&&playing,side=R%2;
   const info=[p.sv&&`seri ${p.sv}`,p.pc&&`${p.pc} çift`,p.pen&&`ceza ${p.pen}`].filter(Boolean).join(' · ');
   // yanlarda dikey şerit: isim, altında bilgiler; kendi kutunda isim yok
-  const h=(side?nm(i)+vMark(i)+(!V.seats[i].bot&&!V.seats[i].online?' (koptu)':'')+(info?'\n'+info:''):R?[nm(i)+vMark(i)+(!V.seats[i].bot&&!V.seats[i].online?' (koptu)':''),info].filter(Boolean).join(' · '):info)+(on?' '+ring():'');
+  const h=(side?nm(i)+vMark(i)+(!V.seats[i].bot&&!V.seats[i].online?' (koptu)':'')+(info?'\n'+info:''):R?[nm(i)+vMark(i)+(!V.seats[i].bot&&!V.seats[i].online?' (koptu)':''),info].filter(Boolean).join(' · '):info)+(on&&!holding()?' '+ring():'');
   if(!h.trim())return'';
   return at(x,y,h.trim()).replace('class="a"',`class="a pl ${side?'side':R?'':'me'} ${on?'on':''}"`)};
  const side=(R,pos)=>name(R,0,245).replace('left:0px;',pos+'transform:translateY(-50%);');
@@ -349,27 +349,34 @@ function fly(el,from,delay=0,unseen=false){const id=el.dataset.id,to=el.getBound
  if(delay&&unseen){c.style.visibility='hidden';setTimeout(()=>c.style.visibility='',delay)}
  const at=(r,k=1)=>`translate(${r.left}px,${r.top}px) scale(${r.width/48*k})`,done=()=>{c.remove();flying.delete(id);S.querySelectorAll(`.t[data-id="${id}"]`).forEach(e=>e.style.visibility='')};
  c.animate([{transform:at(from,1.1)},{transform:at(to)}],{duration:300,delay,easing:'cubic-bezier(.2,.7,.3,1)',fill:'both'}).finished.then(done,done)}
-let busy=0; // açılan perlerin yere inmesinin biteceği an
+// hold: animasyonu süren oyuncu; bitene kadar sıra onda görünür, sonraki oyuncu bekler
+let busy=0,hold=null,lastTurn=0;
+const holding=()=>!!hold&&Date.now()<hold.until,waiting=()=>holding()&&hold.p!=0;
 function animateMoves(a){const b=frame();
  flying.forEach(id=>S.querySelectorAll(`.t[data-id="${id}"]`).forEach(e=>e.style.visibility='hidden'));
  const fresh=[...b.rack.keys()].filter(id=>!a.rack.has(id)),dealt=!a.rack.size||fresh.length>2&&!fresh.some(id=>a.board.has(id));
- if(dealt){busy=0;seenPile.clear();b.piles.forEach(p=>p.id&&seenPile.add(p.id));return}
+ const prevTurn=lastTurn;lastTurn=(V?(V.turn-V.me+4)%4:0);
+ if(dealt){busy=0;hold=null;seenPile.clear();b.piles.forEach(p=>p.id&&seenPile.add(p.id));return}
  if(S.querySelector('.ov'))return;
  for(const id of fresh){const left=a.piles[1],from=left?.id===id?left.r:a.board.get(id)||(b.deck<a.deck?a.dr:null),el=S.querySelector(`#rack .t[data-id="${id}"]`);if(from&&el)fly(el,from)}
  const s=S.getBoundingClientRect(),side=[[566,500],[1130,215],[566,0],[0,215]],seat=i=>({left:s.left+side[i][0]*K,top:s.top+side[i][1]*K,width:48*K});
  // yere açılan taşlar per per (çiftte çift çift) sırayla iner
  let step=0;const wait=Math.max(0,busy-Date.now());released=b.board.size>a.board.size+1?null:released;
  for(const m of S.querySelectorAll('[data-m]')){const els=[...m.querySelectorAll('.t[data-id]')].filter(e=>!a.board.has(e.dataset.id)&&!flying.has(e.dataset.id));if(!els.length)continue;
-  const delay=wait+step++*260;els.forEach(e=>{const mine=a.rack.get(e.dataset.id);fly(e,mine||seat(a.turn),delay,!mine)});if(delay)setTimeout(()=>snd('tak'),delay)}
+  const delay=wait+step++*260;els.forEach(e=>{const mine=a.rack.get(e.dataset.id);fly(e,mine||seat(prevTurn),delay,!mine)});if(delay)setTimeout(()=>snd('tak'),delay)}
  if(step)busy=Date.now()+wait+(step-1)*260+300;
  const after=busy>Date.now()?busy-Date.now()+150:0;
  // atılan taş perlerden sonra gider: benimki ıstakadan, diğerleri kendi taraflarından gelir
  const owner=[2,3,1,0];
  b.piles.forEach((p,i)=>{if(!p.id||p.id===a.piles[i]?.id||seenPile.has(p.id))return;seenPile.add(p.id);
-  const el=S.querySelectorAll('.d')[i].querySelector('.t'),mine=a.rack.get(p.id),from=i==3?mine:seat(owner[i]);if(from)fly(el,from,after,i!=3)})}
+  const el=S.querySelectorAll('.d')[i].querySelector('.t'),mine=a.rack.get(p.id),from=i==3?mine:seat(owner[i]);if(!from)return;fly(el,from,after,i!=3);busy=Date.now()+after+320;
+  if(owner[i]!=lastTurn){hold={p:owner[i],until:busy};
+   setTimeout(()=>{if(!S.querySelector('.ov'))render()},after+340)}})}
 const drawTable=render;render=function(){const a=frame();drawTable.apply(this,arguments);
  if(drag?.g&&!drag.draw)S.querySelectorAll(`#rack .t[data-id="${drag.id}"],#take .t[data-id="${drag.id}"]`).forEach(e=>e.style.opacity=0);
- animateMoves(a)};
+ const h=hold;animateMoves(a);
+ // bu çizimde bir atış başladıysa sıra işaretini atan oyuncuda tutmak için bir kez daha çiz
+ if(hold!==h&&holding()){drawTable.apply(this,arguments);flying.forEach(id=>S.querySelectorAll(`.t[data-id="${id}"]`).forEach(e=>e.style.visibility='hidden'))}};
 // Sayfa yenilenirse aynı koltuğa dön.
 (async()=>{const code=(new URLSearchParams(location.search).get('oda')||'').toUpperCase(),token=code&&store('okey:'+code);
  if(token){const r=await post('/api/join',{code,token});if(!r.error)return connect({code:r.code,token:r.token})}
