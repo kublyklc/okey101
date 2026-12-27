@@ -174,11 +174,16 @@ table{background:#00000033}td,th{border-color:#d9b45f55}
 .sheet tbody th{min-width:52px;font-weight:700}.sheet .g{border-right:2px solid #d9b45f99}
 .sheet tfoot{position:sticky;bottom:0}.sheet tfoot th,.sheet tfoot td{background:#0f3a26;color:#ffd45a;font-size:18px;font-weight:700;height:30px}
 .sheet td.c{color:#ff8b76}.sheet td.k{color:#9df08a;font-weight:700}
-.pl,.pl.on{box-sizing:border-box;width:150px;height:34px;padding:0 6px;line-height:30px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center;font-size:15px}
+.pl,.pl.on{box-sizing:border-box;width:150px;height:34px;padding:0 6px;line-height:30px;white-space:nowrap;text-align:center;font-size:15px}
 .pl.side{width:34px;height:150px;padding:6px 0;line-height:30px}
 .tag{box-sizing:border-box;width:80px;height:25px;line-height:22px;border-radius:8px;text-align:center;font-size:14px;font-weight:700;white-space:nowrap;background:var(--ceviz);border:1px solid var(--pirinc);color:#9df08a;box-shadow:0 2px 6px #00000077;pointer-events:none}
-.tbar{width:864px;height:7px;border-radius:4px 4px 0 0;background:#00000066;overflow:hidden;pointer-events:none}.tbar.other{opacity:.45}
+.tbar{width:864px;height:7px;border-radius:4px 4px 0 0;background:#00000066;overflow:hidden;pointer-events:none}
 .tbar i{display:block;height:100%;transition:width .25s linear,background-color .25s linear}
+.pl .ad{display:block;overflow:hidden;text-overflow:ellipsis;width:100%;height:100%}
+.pl.timed{border-color:transparent;box-shadow:0 3px 8px #00000077}
+.rim{position:absolute;left:-2px;top:-2px;overflow:visible;pointer-events:none}
+.rim rect{fill:none;stroke-width:3}.rim .yol{stroke:#00000088}
+.rim #tm{filter:drop-shadow(0 0 3px #00000099);transition:stroke-dasharray .25s linear,stroke .25s linear}
 </style></head><body><main id="s"></main>
 <div id="chat" hidden><div class="tabs" role="tablist"><button type="button" role="tab" data-tab="log" aria-selected="true">Mesajlar</button><button type="button" role="tab" data-tab="notes" aria-selected="false">Bildirimler</button></div><div id="log" aria-live="polite"></div><div id="notes" aria-live="polite" hidden></div><div class="row"><input id="say" maxlength="120" placeholder="Mesaj yaz" aria-label="Mesaj"><button id="sendb">Gönder</button></div></div>
 <script>
@@ -198,10 +203,14 @@ function snd(k,at=0){if(!ac||mute||!volume)return;
  else if(k=='tick')tone(1500,at,.04,.12,'square');
  else if(k=='msg')tone(1200,at,.12,.12)}
 // süre halkası: yeşil → sarı → kırmızı
-const barStyle=f=>`width:${(f*100).toFixed(1)}%;background:hsl(${Math.round(f>.5?50+(f-.5)*2*75:f*2*50)} 85% 50%)`;
+const timeColor=f=>`hsl(${Math.round(f>.5?50+(f-.5)*2*75:f*2*50)} 85% 50%)`;
+const barStyle=f=>`width:${(f*100).toFixed(1)}%;background:${timeColor(f)}`;
+const rimStyle=f=>`stroke:${timeColor(f)};stroke-dasharray:${(f*100).toFixed(1)} 100`;
 // süre çubuğu: sıra sende değilse soluk görünür, animasyon sürerken gizlenir
-const timeBar=()=>`<div id="tm" class="a tbar${V&&V.turn!=V.me?' other':''}" style="left:158px;top:477px${holding()?';visibility:hidden':''}" role="timer" aria-label="Kalan süre"><i style="${barStyle(frac())}"></i></div>`;
-function paint(){const e=document.getElementById('tm');if(e)e.firstChild.style.cssText=barStyle(frac())}
+// ıstakadaki çubuk yalnızca sıra bendeyken; rakibin süresi kendi isim kutusunun çerçevesinde akar
+const timeBar=()=>V.turn==V.me&&V.phase=='play'&&!holding()?`<div id="tm" class="a tbar" style="left:158px;top:477px" role="timer" aria-label="Kalan süre"><i style="${barStyle(frac())}"></i></div>`:'';
+const timeRim=side=>{const w=side?34:150,h=side?150:34;return`<svg class="rim" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" role="timer" aria-label="Kalan süre"><rect class="yol" x="1.5" y="1.5" width="${w-3}" height="${h-3}" rx="7"/><rect id="tm" x="1.5" y="1.5" width="${w-3}" height="${h-3}" rx="7" pathLength="100" style="${rimStyle(frac())}"/></svg>`};
+function paint(){const e=document.getElementById('tm');if(!e)return;if(e.tagName=='rect')e.style.cssText=rimStyle(frac());else e.firstChild.style.cssText=barStyle(frac())}
 const frac=()=>Math.max(0,Math.min(1,(V.left-(Date.now()-got))/(V.total||60000)));
 const sideAt=(el,m,x)=>{if(!el.classList.contains('r13'))return;const r=el.getBoundingClientRect(),col=Math.floor((x-r.left)/r.width*13)+1;return col<=m.s+(m.ts.length-1)/2?'pre':'post'};
 let pending=null;
@@ -334,9 +343,9 @@ function render(){if(!V)return;
  const me=V.me,seat=r=>(me+r)%4,mine=V.turn==me,playing=V.phase=='play',g=groups(),sum=g.reduce((a,x)=>a+meldV(x),0),pc=g.filter(V.players[V.me].open==1?strictPair:isPair).length;
  // isim kutusu sabit boyutta; el açılınca yanında yalnızca ilk açışın değeri durur (kendi kutunda isim yok)
  const name=(R,x,y)=>{const i=seat(R),p=V.players[i],on=(holding()?(V.me+hold.p)%4:V.turn)==i&&playing,side=R%2;
-  const tag=p.open?`<div class="a tag" style="${['left:860px;top:430px','right:4px;top:328px','left:520px;top:11px','left:4px;top:328px'][R]}">${p.open==2?p.ilk+' Çift':'Seri '+p.ilk}</div>`:'';
+  const tag=p.open?`<div class="a tag" style="${['left:860px;top:430px','right:4px;top:328px','left:520px;top:18px','left:4px;top:328px'][R]}">${p.open==2?p.ilk+' Çift':'Seri '+p.ilk}</div>`:'';
   if(!R)return tag;
-  return at(x,y,(!V.seats[i].bot&&!V.seats[i].online?'⚠ ':'')+nm(i)+vMark(i)).replace('class="a"',`class="a pl ${side?'side':''} ${on?'on':''}"`)+tag};
+  return at(x,y,`<span class="ad">${!V.seats[i].bot&&!V.seats[i].online?'⚠ ':''}${nm(i)}${vMark(i)}</span>${on&&!holding()?timeRim(side):''}`).replace('class="a"',`class="a pl ${side?'side':''} ${on?'on':''} ${on&&!holding()?'timed':''}"`)+tag};
  const side=(R,pos)=>name(R,0,245).replace('left:0px;',pos+'transform:translateY(-50%);');
  const pile=(r,x,y,id='')=>{const t=V.players[seat(r)].top;return at(x,y,`<div class="d" ${id}>${t?tile(t):''}</div>`)};
  const runs=()=>{const slot=[];V.table.forEach((m,i)=>{if(m.type=='run')slot.push({h:`<div class="r13" data-m="${i}" SLOT>${m.ts.map((t,j)=>tile(t,`style="grid-column:${m.s+j};grid-row:1"`)).join('')}</div>`});
@@ -349,11 +358,11 @@ function render(){if(!V)return;
   const R=Math.max(10,Math.ceil(cells.length/2)),rh=Math.min(35,Math.floor(361/R)),pos=k=>k<R?[k+1,1]:[k-R+1,2];
   return`<div class="a board runs" style="left:94px;width:686px"><div class="slots${rh<31?' sik':''}" style="--rh:${rh}px">${cells.map((c,k)=>c.map((h,j)=>h.replace('SLOT',`style="grid-row:${pos(k)[0]};grid-column:${pos(k)[1]}${j?';margin-left:208px':''}"`)).join('')).join('')}</div></div>`};
  const board=(x,w,pair)=>`<div class="a board pairs" style="left:${x}px;width:${w}px">${V.table.map((m,i)=>(m.type=='pair')==pair?`<div class="m" data-m="${i}">${m.ts.map(t=>tile(t)).join('')}</div>`:'').join('')}</div>`;
- const sc=S.querySelector('.runs')?.scrollTop||0,tsc=S.querySelector('.tb')?.scrollTop||0;S.innerHTML=runs()+board(864,218,true)+name(0,860,428)+name(2,437,6).replace('left:437px','left:437px;transform:translateX(-50%);text-align:center')+side(3,'left:6px;')+side(1,'right:6px;')+
+ const sc=S.querySelector('.runs')?.scrollTop||0,tsc=S.querySelector('.tb')?.scrollTop||0;S.innerHTML=runs()+board(864,218,true)+name(0,860,428)+name(2,437,13).replace('left:437px','left:437px;transform:translateX(-50%);text-align:center')+side(3,'left:13px;')+side(1,'right:13px;')+
  pile(2,22,20)+pile(3,22,390,'id="take"')+pile(1,1096,20)+pile(0,1096,390,'id="drop"')+
  at(1096,475,'<small>Atma alanı</small>')+at(22,475,'<small>Soldan al</small>')+
  at(785,58,`<div class="pill">${V.T?'Eşli':'Tekli'}</div><div class="pill">${Math.min(V.H.length+(playing?1:0),V.N)}/${V.N} El</div><div style="margin-top:125px" title="Gösterge">${tile(V.ind)}</div><div class="t draw" data-a="draw" data-n="${V.deck}" style="margin-top:11px" title="Taş çek, ortada ${V.deck} taş" aria-label="Taş çek, ortada ${V.deck} taş"></div>`).replace('left:785px;top:58px','left:785px;top:58px;width:74px;display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center')+
- (playing?timeBar():'')+at(774,450,`<div class="bubs"><div class="bub ${sum>=101?'ok':''}" title="Per toplamı">${sum}</div><div class="bub" title="Çift sayısı">${pc} çift</div></div>`)+
+ timeBar()+at(774,450,`<div class="bubs"><div class="bub ${sum>=101?'ok':''}" title="Per toplamı">${sum}</div><div class="bub" title="Çift sayısı">${pc} çift</div></div>`)+
  at(18,504,'<button class="b big" data-a="psort"><span class="ic"><i>5</i><i>5</i></span><span>ÇİFT<br>DİZ</span></button>')+at(1062,504,'<button class="b big" data-a="sort"><span class="ic"><i>1</i><i>2</i><i>3</i></span><span>SERİ<br>DİZ</span></button>')+
  (V.taken?at(22,349,'<button class="b" data-a="back" style="width:62px;height:36px;padding:0;font-size:13px;line-height:15px">Geri<br>bırak</button>'):'')+
  at(166,434,`<button data-a="open">Seri aç</button> <button data-a="pair">Çift aç</button> <button data-a="work">Taşları işle</button> <button data-a="pwork">Çift işle</button> <button class="b" data-a="undo" ${V.canUndo?'':'disabled'}>Geri topla</button>`)+
