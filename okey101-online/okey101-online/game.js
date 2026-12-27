@@ -71,7 +71,8 @@ class Game {
   schedule() {
     clearTimeout(this.timer);
     if (this.phase != 'play') return;
-    const p = this.turn, ms = !this.seats[p] ? 900 : !this.seats[p].online ? 15000 : 60000;
+    const p = this.turn, ms = (!this.seats[p] ? 900 : !this.seats[p].online ? 15000 : 60000) + (this.anim || 0);
+    this.anim = 0;
     this.deadline = Date.now() + ms; this.total = ms;
     this.timer = setTimeout(() => {
       // bir hata çıkarsa sunucu (ve bütün odalar) kapanmasın; sıra yeniden denenir
@@ -286,7 +287,11 @@ class Game {
     if (!this.deck.length) return void this.end(-1);
     this.next();
   }
-  next() { this.tno++; this.turn = (this.turn + 1) % 4; this.drawn = 0; this.schedule(); this.fx('bell', this.turn); }
+  next() {
+    // istemcilerdeki açma/atma animasyonu bitmeden sonraki oyuncu oynamasın
+    const laid = this.botting ? this.table.filter((m, i) => m.ts.length != this.sizes[i]).length : 0;
+    this.anim = 500 + (laid ? laid * 260 + 450 : 0);
+    this.tno++; this.turn = (this.turn + 1) % 4; this.drawn = 0; this.schedule(); this.fx('bell', this.turn); }
 
   timeUp() {
     const p = this.turn;
@@ -320,6 +325,7 @@ class Game {
       this.fx('tak');
     }
     this.drawn = 1;
+    this.sizes = this.table.map(m => m.ts.length); this.botting = true;
     const b = bestMelds(P.h), pr = this.pairsOf(P.h);
     if (P.open != 2 && want != 2 && (P.open || b.v >= 101)) {
       while (b.g.length && b.g.flat().length >= P.h.length) b.g.pop();
@@ -346,6 +352,7 @@ class Game {
       + P.h.filter(u => u != t && ((u.n == t.n && u.c != t.c) || (u.c == t.c && Math.abs(u.n - t.n) < 3))).length * 3 - t.n / 10;
     this.taken = null;
     this.discard(p, [...P.h].sort((x, y) => score(x) - score(y))[0]);
+    this.botting = false;
   }
 
   end(win, okey) {
