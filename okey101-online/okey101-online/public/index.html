@@ -194,6 +194,8 @@ table{background:#00000033}td,th{border-color:#d9b45f55}
 .mini-fan{display:block;overflow:visible;filter:drop-shadow(0 1px 2px #000000aa)}
 /* her 2 sütunda bir kalın ayraç */
 .pairs{background:linear-gradient(var(--pirinc),var(--pirinc)) 51px 0/2px 100% no-repeat local,linear-gradient(var(--pirinc),var(--pirinc)) 103px 0/2px 100% no-repeat local,linear-gradient(var(--pirinc),var(--pirinc)) 155px 0/2px 100% no-repeat local,linear-gradient(90deg,#f6ecd212 1px,transparent 1px) 0 0/26px 100% local,linear-gradient(#f6ecd212 1px,transparent 1px) 0 34px/100% 35px local,url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 0.9 -0.38'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url%28%23n%29'/%3E%3C/svg%3E") local,#0b3322}
+.chatbtn{position:relative;overflow:visible}
+.say{position:absolute;right:-7px;bottom:-9px;box-sizing:border-box;min-width:23px;height:23px;padding:0 5px;border-radius:12px;background:#e5292f;color:#fff;border:2px solid #fff3;font:700 13px/19px system-ui,sans-serif;text-align:center;box-shadow:0 2px 5px #000000aa;pointer-events:none}
 </style></head><body><main id="s"></main>
 <div id="chat" hidden><div class="tabs" role="tablist"><button type="button" role="tab" data-tab="log" aria-selected="true">Mesajlar</button><button type="button" role="tab" data-tab="notes" aria-selected="false">Bildirimler</button></div><div id="log" aria-live="polite"></div><div id="notes" aria-live="polite" hidden></div><div class="row"><input id="say" maxlength="120" placeholder="Mesaj yaz" aria-label="Mesaj"><button id="sendb">Gönder</button></div></div>
 <script>
@@ -281,7 +283,7 @@ const clearChat=()=>{for(const k of ['log','notes']){pane(k).textContent='';tabB
 for(const k of ['log','notes'])tabBtn(k).onclick=()=>showTab(k);
 function drawLog(){const fresh=V.log.filter(l=>l.id>seen);
  if(!V.log.length)clearChat();
- for(const l of fresh){if(l.kind=='chat')msgLine(l.by??0,l.name??'',l.text);else noteLine(l.text,l.kind=='fine');seen=l.id;if(chat.hidden&&l.kind!='ev')U++}}
+ for(const l of fresh){if(l.kind=='chat')msgLine(l.by??0,l.name??'',l.text);else noteLine(l.text,l.kind=='fine');seen=l.id;if(chat.hidden&&l.kind=='chat')U++}}
 
 // ---- kurallar (yalnızca ıstaka göstergesi ve dizme için) ----
 const tileById=id=>V.hand.find(t=>t.id===id);
@@ -383,7 +385,7 @@ function render(){if(!V)return;
  (V.taken?at(22,349,'<button class="b" data-a="back" style="width:62px;height:36px;padding:0;font-size:13px;line-height:15px">Geri<br>bırak</button>'):'')+
  at(166,434,`<button data-a="open">Seri aç</button> <button data-a="pair">Çift aç</button> <button data-a="work">Taşları işle</button> <button data-a="pwork">Çift işle</button> <button class="b" data-a="undo" ${V.canUndo?'':'disabled'}>Geri topla</button>`)+
  `<div id="rack" class="a">${slots.map((id,i)=>`<div class="sl" data-s="${i}">${id!==null&&tileById(id)?tile(tileById(id),'data-h="1"'):''}</div>`).join('')}</div>`+
- '<div class="a top">'+vBtn()+'<button class="b" data-a="radio">📻 Radyo</button>'+`<button class="b" data-a="chat">Sohbet${U?` (${U})`:''}</button>`+'<button class="b" data-a="menu">Menü</button>'+'</div>'+
+ '<div class="a top">'+vBtn()+'<button class="b" data-a="radio">📻 Radyo</button>'+`<button class="b chatbtn" data-a="chat" aria-label="Sohbet${U?`, ${U} yeni mesaj`:''}">Sohbet${U?`<span class="say">${U>99?'99+':U}</span>`:''}</button>`+'<button class="b" data-a="menu">Menü</button>'+'</div>'+
  (showT?`<div class="a ov"><h2>Skor tablosu (${V.H.length}/${V.N} el tamamlandı)</h2>${table().html}<button data-a="scores">Oyuna dön</button></div>`:V.phase!='play'?ending():'');const r=S.querySelector('.runs');if(r)r.scrollTop=sc;const tb=S.querySelector('.tb');if(tb)tb.scrollTop=tsc}
 setInterval(()=>{if(!V||V.phase!='play')return;const l=left();paint();if(V.turn==V.me&&l&&l<=10&&l!=lt){lt=l;snd('tick')}},250);
 
