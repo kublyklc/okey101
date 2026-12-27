@@ -192,6 +192,8 @@ table{background:#00000033}td,th{border-color:#d9b45f55}
 /* rakiplerin taşları küçük, isim kutusunun ucuna biner */
 .tag.mini{width:58px;height:28px;pointer-events:none}
 .mini-fan{display:block;overflow:visible;filter:drop-shadow(0 1px 2px #000000aa)}
+/* her 2 sütunda bir kalın ayraç */
+.pairs{background:linear-gradient(var(--pirinc),var(--pirinc)) 51px 0/2px 100% no-repeat local,linear-gradient(var(--pirinc),var(--pirinc)) 103px 0/2px 100% no-repeat local,linear-gradient(var(--pirinc),var(--pirinc)) 155px 0/2px 100% no-repeat local,linear-gradient(90deg,#f6ecd212 1px,transparent 1px) 0 0/26px 100% local,linear-gradient(#f6ecd212 1px,transparent 1px) 0 34px/100% 35px local,url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 0.9 -0.38'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url%28%23n%29'/%3E%3C/svg%3E") local,#0b3322}
 </style></head><body><main id="s"></main>
 <div id="chat" hidden><div class="tabs" role="tablist"><button type="button" role="tab" data-tab="log" aria-selected="true">Mesajlar</button><button type="button" role="tab" data-tab="notes" aria-selected="false">Bildirimler</button></div><div id="log" aria-live="polite"></div><div id="notes" aria-live="polite" hidden></div><div class="row"><input id="say" maxlength="120" placeholder="Mesaj yaz" aria-label="Mesaj"><button id="sendb">Gönder</button></div></div>
 <script>
