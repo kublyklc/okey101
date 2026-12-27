@@ -35,7 +35,7 @@ select{font-size:18px;padding:6px;border-radius:6px;border:0}
 .runs{display:block;scrollbar-width:thin;background:#0d2a40 linear-gradient(#9fc6dc,#9fc6dc) 337px 0/3px 100% no-repeat local}
 .runs::before{display:none}
 .slots{display:grid;grid-template-columns:338px 338px;grid-auto-rows:35px;width:676px;min-height:320px;background:linear-gradient(90deg,#ffffff1c 1px,transparent 1px) 0 0/26px 100%,linear-gradient(#ffffff1c 1px,transparent 1px) 0 34px/100% 35px,linear-gradient(#9fc6dc,#9fc6dc) 337px 0/3px 100% no-repeat}
-.r13{display:grid;grid-template-columns:repeat(13,26px);align-items:center}.sg{display:flex;align-items:center}
+.r13{display:grid;grid-template-columns:repeat(13,26px);align-items:center}.sg{display:flex;align-items:center;justify-self:start}
 .r13 .t,.sg .t,.pairs .t{zoom:.51;margin:0 1.45px;cursor:default}
 .pairs{display:grid;grid-template-columns:repeat(8,26px);grid-auto-rows:35px;column-gap:0;scrollbar-width:thin;background:linear-gradient(90deg,#ffffff1c 1px,transparent 1px) 0 0/26px 100% local,linear-gradient(#ffffff1c 1px,transparent 1px) 0 34px/100% 35px local,#0d2a40}
 .pairs::before{display:none}.pairs .m{grid-column:span 2;height:35px;align-items:center}
@@ -152,6 +152,12 @@ table{background:#00000033}td,th{border-color:#d9b45f55}
 .stations{display:flex;flex-direction:column;gap:7px}#radio button{font-size:14px;padding:8px}#radio [data-st]{background:#00000040;box-shadow:none}
 #radio [data-st][aria-pressed=true]{background:linear-gradient(#e8c878,#c39a44);color:#2b1608;text-shadow:none}
 .vrow{display:grid;grid-template-columns:1fr 34px;align-items:center;gap:2px 8px}.vrow span{grid-column:1/-1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.vrow input{width:100%;accent-color:#e8c878}.vrow output{text-align:right}
+/* açma alanları aşağı doğru uzatıldı; kaydırma yok */
+.board{top:53px;height:363px;overflow:hidden}
+.slots{min-height:361px;grid-auto-rows:var(--rh,35px);background-size:26px 100%,100% var(--rh,35px),2px 100%;background-position:0 0,0 calc(var(--rh,35px) - 1px),337px 0;background-repeat:repeat,repeat,no-repeat}
+/* sıkışınca genişlik aynı kalır, yalnızca taş boyu kısalır */
+.r13 .t,.sg .t{height:calc(var(--rh,35px)/.51 - 2.6px)}.slots.sik .t{overflow:hidden;line-height:1}.slots.sik .t::before,.slots.sik .t::after{display:none}
+#msg{line-height:20px;white-space:nowrap}
 </style></head><body><main id="s"></main>
 <div id="chat" hidden><div class="tabs" role="tablist"><button type="button" role="tab" data-tab="log" aria-selected="true">Mesajlar</button><button type="button" role="tab" data-tab="notes" aria-selected="false">Bildirimler</button></div><div id="log" aria-live="polite"></div><div id="notes" aria-live="polite" hidden></div><div class="row"><input id="say" maxlength="120" placeholder="Mesaj yaz" aria-label="Mesaj"><button id="sendb">Gönder</button></div></div>
 <script>
@@ -305,21 +311,25 @@ function render(){if(!V)return;
   return at(x,y,h.trim()).replace('class="a"',`class="a pl ${side?'side':R?'':'me'} ${on?'on':''}"`)};
  const side=(R,pos)=>name(R,0,245).replace('left:0px;',pos+'transform:translateY(-50%);');
  const pile=(r,x,y,id='')=>{const t=V.players[seat(r)].top;return at(x,y,`<div class="d" ${id}>${t?tile(t):''}</div>`)};
- const runs=()=>{const slot=[];V.table.forEach((m,i)=>{if(m.type=='run')slot.push(`<div class="r13" data-m="${i}" SLOT>${m.ts.map((t,j)=>tile(t,`style="grid-column:${m.s+j};grid-row:1"`)).join('')}</div>`);
-  else if(m.type=='set')slot.push(`<div class="sg" data-m="${i}" SLOT>${m.ts.map(t=>tile(t)).join('')}</div>`)});
-  // önce sol bölme (9 satır), sonra sağ bölme, taşarsa iki bölme sırayla
-  const pos=k=>k<9?[k+1,1]:k<18?[k-8,2]:[10+(k-18>>1),1+k%2];
-  return`<div class="a board runs" style="left:94px;width:686px"><div class="slots">${slot.map((h,k)=>h.replace('SLOT',`style="grid-row:${pos(k)[0]};grid-column:${pos(k)[1]}"`)).join('')}</div></div>`};
+ const runs=()=>{const slot=[];V.table.forEach((m,i)=>{if(m.type=='run')slot.push({h:`<div class="r13" data-m="${i}" SLOT>${m.ts.map((t,j)=>tile(t,`style="grid-column:${m.s+j};grid-row:1"`)).join('')}</div>`});
+  else if(m.type=='set')slot.push({h:`<div class="sg" data-m="${i}" SLOT>${m.ts.map(t=>tile(t)).join('')}</div>`,n:m.ts.length})});
+  // önce sol bölme (10 satır), sonra sağ bölme; 20'den fazla per olursa satırlar sıkışır, kaydırma olmaz
+  // 4'lü perler tamamlanmıştır: ikisi aynı satırda, arada 4 boşlukla durur.
+  // 20 satır yine yetmezse 3'lüler de yan yana dizilir (4. taş için yanlarında yer kalır).
+  const pack=min=>{const cells=[];let half=null;for(const x of slot){if(x.n>=min&&half){half.push(x.h);half=null}else{const c=[x.h];cells.push(c);if(x.n>=min)half=c}}return cells};
+  let cells=pack(4);if(cells.length>20)cells=pack(3);
+  const R=Math.max(10,Math.ceil(cells.length/2)),rh=Math.min(35,Math.floor(361/R)),pos=k=>k<R?[k+1,1]:[k-R+1,2];
+  return`<div class="a board runs" style="left:94px;width:686px"><div class="slots${rh<31?' sik':''}" style="--rh:${rh}px">${cells.map((c,k)=>c.map((h,j)=>h.replace('SLOT',`style="grid-row:${pos(k)[0]};grid-column:${pos(k)[1]}${j?';margin-left:208px':''}"`)).join('')).join('')}</div></div>`};
  const board=(x,w,pair)=>`<div class="a board pairs" style="left:${x}px;width:${w}px">${V.table.map((m,i)=>(m.type=='pair')==pair?`<div class="m" data-m="${i}">${m.ts.map(t=>tile(t)).join('')}</div>`:'').join('')}</div>`;
  const status=msg||(!mine?`${V.seats[V.turn].name} oynuyor…`:V.drawn?'Bir taş at.':'Sıra sende: ortadan çek ya da soldaki taşı al.');
- const sc=S.querySelector('.runs')?.scrollTop||0;S.innerHTML=runs()+board(864,218,true)+name(0,860,390)+name(2,437,6).replace('left:437px','left:437px;transform:translateX(-50%);text-align:center')+side(3,'left:6px;')+side(1,'right:6px;')+
+ const sc=S.querySelector('.runs')?.scrollTop||0;S.innerHTML=runs()+board(864,218,true)+name(0,860,428)+name(2,437,6).replace('left:437px','left:437px;transform:translateX(-50%);text-align:center')+side(3,'left:6px;')+side(1,'right:6px;')+
  pile(2,22,20)+pile(3,22,390,'id="take"')+pile(1,1096,20)+pile(0,1096,390,'id="drop"')+
  at(1096,475,'<small>Atma alanı</small>')+at(22,475,'<small>Soldan al</small>')+
  at(785,58,`<div class="pill">${V.T?'Eşli':'Tekli'}</div><div class="pill">${Math.min(V.H.length+(playing?1:0),V.N)}/${V.N} El</div><div style="margin-top:10px" title="Gösterge">${tile(V.ind)}</div><div class="t draw" data-a="draw" data-n="${V.deck}" style="margin-top:26px" title="Taş çek, ortada ${V.deck} taş" aria-label="Taş çek, ortada ${V.deck} taş"></div>`).replace('left:785px;top:58px','left:785px;top:58px;width:74px;display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center')+
- at(774,450,`<div class="bubs"><div class="bub ${sum>=101?'ok':''}" title="Per toplamı">${sum}</div><div class="bub" title="Çift sayısı">${pc} çift</div></div>`)+at(166,386,esc(status),'id="msg"')+
+ at(774,450,`<div class="bubs"><div class="bub ${sum>=101?'ok':''}" title="Per toplamı">${sum}</div><div class="bub" title="Çift sayısı">${pc} çift</div></div>`)+at(166,420,esc(status),'id="msg"')+
  at(18,504,'<button class="b big" data-a="psort"><span class="ic"><i>5</i><i>5</i></span><span>ÇİFT<br>DİZ</span></button>')+at(1062,504,'<button class="b big" data-a="sort"><span class="ic"><i>1</i><i>2</i><i>3</i></span><span>SERİ<br>DİZ</span></button>')+
  (V.taken?at(22,349,'<button class="b" data-a="back" style="width:62px;height:36px;padding:0;font-size:13px;line-height:15px">Geri<br>bırak</button>'):'')+
- at(166,412,`<button data-a="open">Seri aç</button> <button data-a="pair">Çift aç</button> <button data-a="work">Taşları işle</button> <button data-a="pwork">Çift işle</button> <button class="b" data-a="undo" ${V.canUndo?'':'disabled'}>Geri topla</button>`)+
+ at(166,444,`<button data-a="open">Seri aç</button> <button data-a="pair">Çift aç</button> <button data-a="work">Taşları işle</button> <button data-a="pwork">Çift işle</button> <button class="b" data-a="undo" ${V.canUndo?'':'disabled'}>Geri topla</button>`)+
  `<div id="rack" class="a">${slots.map((id,i)=>`<div class="sl" data-s="${i}">${id!==null&&tileById(id)?tile(tileById(id),'data-h="1"'):''}</div>`).join('')}</div>`+
  '<div class="a top">'+vBtn()+'<button class="b" data-a="radio">📻 Radyo</button>'+`<button class="b" data-a="chat">Sohbet${U?` (${U})`:''}</button>`+'<button class="b" data-a="scores">Skor tablosu</button>'+'<button class="b" data-a="menu">Menü</button>'+'</div>'+
  (showT?`<div class="a ov"><h2>Skor tablosu (${V.H.length}/${V.N} el tamamlandı)</h2>${table().html}<button data-a="scores">Oyuna dön</button></div>`:V.phase!='play'?ending():'');const r=S.querySelector('.runs');if(r)r.scrollTop=sc}
