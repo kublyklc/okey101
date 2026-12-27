@@ -153,8 +153,8 @@ class Game {
     }
     // rekor: el açtığı turda 150+ seri ya da 7+ çift indiren oyuncuya -101
     const Q = this.P[p];
-    // isim yanında gösterilen değer: yalnızca ilk açış
-    if (!Q.open && list.length) Q.ilk = pair ? Q.pc : Q.sv;
+    // isim yanında gösterilen değer: açış turundaki toplam, sonraki turlarda sabit
+    if (list.length && Q.at == this.tno) Q.ilk = (Q.open ? Q.open == 2 : pair) ? Q.pc : Q.sv;
     if (Q.at == this.tno) Q.odul = Q.sv >= 150 || Q.pc >= 7 ? 101 : 0;
   }
   work(p, t, m, want) {
