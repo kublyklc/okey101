@@ -164,6 +164,7 @@ table{background:#00000033}td,th{border-color:#d9b45f55}
 #mbox .vrow span{font-size:13px}#mbox small{font-size:12px;opacity:.85}#mbox{max-height:580px;overflow:auto}#mbox>*{flex:none}
 #fshelp{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;background:#000b;padding:12px}
 #fshelp>div{max-width:430px;max-height:100%;overflow:auto;display:flex;flex-direction:column;gap:8px;padding:16px 20px;border-radius:14px;background:var(--ceviz);border:2px solid var(--pirinc);color:var(--krem);font-size:15px;line-height:1.4}#fshelp ol{padding-left:20px}
+.ov .homeb{position:absolute;left:16px;top:12px;min-width:0;width:150px}
 </style></head><body><main id="s"></main>
 <div id="chat" hidden><div class="tabs" role="tablist"><button type="button" role="tab" data-tab="log" aria-selected="true">Mesajlar</button><button type="button" role="tab" data-tab="notes" aria-selected="false">Bildirimler</button></div><div id="log" aria-live="polite"></div><div id="notes" aria-live="polite" hidden></div><div class="row"><input id="say" maxlength="120" placeholder="Mesaj yaz" aria-label="Mesaj"><button id="sendb">Gönder</button></div></div>
 <script>
@@ -296,7 +297,7 @@ function seatV(i){const s=V.seats[i],me=i==V.me,team=V.T?(i%2?'B':'A'):'';
  const who=s.bot?'Boş sandalye':esc(s.name)+vMark(i),note=s.bot?'Oturmak için tıkla':me?'Sen':!s.online?'bağlantısı koptu':'oturuyor';
  return`<button class="seat s${i} ${s.bot?'free':me?'mine':'full'} ${team?'team'+team:''}" data-a="sit" data-seat="${i}" ${s.bot?'':'aria-disabled="true"'}>${team?`<i>${team} takımı</i>`:''}<b>${who}</b><small>${note}</small></button>`}
 function lobby(){const host=V.host==V.me,link=location.origin+'/?oda='+V.code;
- return`<div class="a ov lobby">${fsBtn('fsb')}<h2>Oda ${V.code}</h2><div class="lnk"><input readonly value="${esc(link)}" aria-label="Davet linki"><button data-a="copy">Linki kopyala</button></div><p>${esc(msg)}</p>
+ return`<div class="a ov lobby"><button class="b homeb" data-a="gohome">Ana Menü</button>${fsBtn('fsb')}<h2>Oda ${V.code}</h2><div class="lnk"><input readonly value="${esc(link)}" aria-label="Davet linki"><button data-a="copy">Linki kopyala</button></div><p>${esc(msg)}</p>
  <div class="hall"><div class="masa">${[0,1,2,3].map(seatV).join('')}<div class="cuha"><span>101</span>OKEY</div></div>
  <div class="side2"><label>El sayısı <input id="el" type="number" min="1" max="50" value="${V.N}" ${host?'':'disabled'}></label><label>Oyun türü <select id="es" ${host?'':'disabled'}><option value="0">Tek</option><option value="1" ${V.T?'selected':''}>Eşli</option></select></label>
  ${vBtn()}<button class="b" data-a="radio">📻 Radyo</button>
@@ -308,7 +309,7 @@ function table(){const rows=V.T?[`${nm(0)} + ${nm(2)}`,`${nm(1)} + ${nm(3)}`]:[0
  const tot=pts([0,1,2,3].map(i=>V.H.reduce((a,r)=>a+r[i],0))),row=(h,r)=>`<tr><th>${h}</th>${r.map(v=>`<td>${v}</td>`).join('')}</tr>`;
  return{rows,tot,html:`<div class="tb"><table>${row('El',rows)}${V.H.map((r,i)=>row(i+1,cells(r,V.HP[i],V.HO?.[i]))).join('')}${row('Toplam',tot)}</table></div>`}}
 function ending(){const T=table(),r=V.result,done=V.phase=='over',min=Math.min(...T.tot),host=V.host==V.me;
- return`<div class="a ov"><h2>${r.win<0?'Orta bitti':nm(r.win)+(r.kafa?' kafadan bitirdi':' eli bitirdi')}${r.okey?' (okey ile)':''}${r.cift?' (çiftten)':''}</h2>${done?`<h2 style="color:#ffd45a">Oyunun kazananı: ${T.rows.filter((_,i)=>T.tot[i]==min).join(', ')} (${min} puan)</h2>`:''}${T.html}${host?`<button data-a="${done?'tolobby':'next'}">${done?'Yeni oyun':`Sonraki el (${V.H.length+1}/${V.N})`}</button>`:'<p>Kurucu bekleniyor.</p>'}</div>`}
+ return`<div class="a ov"><button class="b homeb" data-a="gohome">Ana Menü</button><h2>${r.win<0?'Orta bitti':nm(r.win)+(r.kafa?' kafadan bitirdi':' eli bitirdi')}${r.okey?' (okey ile)':''}${r.cift?' (çiftten)':''}</h2>${done?`<h2 style="color:#ffd45a">Oyunun kazananı: ${T.rows.filter((_,i)=>T.tot[i]==min).join(', ')} (${min} puan)</h2>`:''}${T.html}${host?`<button data-a="${done?'tolobby':'next'}">${done?'Yeni oyun':`Sonraki el (${V.H.length+1}/${V.N})`}</button>`:'<p>Kurucu bekleniyor.</p>'}</div>`}
 const left=()=>Math.max(0,Math.ceil((V.left-(Date.now()-got))/1000));
 function render(){if(!V)return;
  if(V.phase=='lobby'){if(document.activeElement?.id!='el')S.innerHTML=lobby();return}
@@ -346,6 +347,7 @@ setInterval(()=>{if(!V||V.phase!='play')return;const l=left();paint();if(V.turn=
 
 // ---- girdiler ----
 const acts={
+ gohome:()=>goHome(),
  joincode:()=>{const c=document.getElementById('kod').value.trim().toUpperCase();if(c)enter('/api/join',{code:c})},
  solo:()=>enter('/api/create',{solo:1}),
  duo:()=>enter('/api/create',{solo:1,team:1}),
