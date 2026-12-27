@@ -383,7 +383,7 @@ function render(){if(!V)return;
  timeBar()+at(774,450,`<div class="bubs"><div class="bub ${sum>=101?'ok':''}" title="Per toplamı">${sum}</div><div class="bub" title="Çift sayısı">${pc} çift</div></div>`)+
  at(18,504,'<button class="b big" data-a="psort"><span class="ic"><i>5</i><i>5</i></span><span>ÇİFT<br>DİZ</span></button>')+at(1062,504,'<button class="b big" data-a="sort"><span class="ic"><i>1</i><i>2</i><i>3</i></span><span>SERİ<br>DİZ</span></button>')+
  (V.taken?at(22,349,'<button class="b" data-a="back" style="width:62px;height:36px;padding:0;font-size:13px;line-height:15px">Geri<br>bırak</button>'):'')+
- at(166,434,`<button data-a="open">Seri aç</button> <button data-a="pair">Çift aç</button> <button data-a="work">Taşları işle</button> <button data-a="pwork">Çift işle</button> <button class="b" data-a="undo" ${V.canUndo?'':'disabled'}>Geri topla</button>`)+
+ at(166,434,`<button data-a="open">Seri aç</button> <button data-a="pair">Çift aç</button> <button data-a="work">Taşları işle</button> <button class="b" data-a="undo" ${V.canUndo?'':'disabled'}>Geri topla</button>`)+
  `<div id="rack" class="a">${slots.map((id,i)=>`<div class="sl" data-s="${i}">${id!==null&&tileById(id)?tile(tileById(id),'data-h="1"'):''}</div>`).join('')}</div>`+
  '<div class="a top">'+vBtn()+'<button class="b" data-a="radio">📻 Radyo</button>'+`<button class="b chatbtn" data-a="chat" aria-label="Sohbet${U?`, ${U} yeni mesaj`:''}">Sohbet${U?`<span class="say">${U>99?'99+':U}</span>`:''}</button>`+'<button class="b" data-a="menu">Menü</button>'+'</div>'+
  (showT?`<div class="a ov"><h2>Skor tablosu (${V.H.length}/${V.N} el tamamlandı)</h2>${table().html}<button data-a="scores">Oyuna dön</button></div>`:V.phase!='play'?ending():'');const r=S.querySelector('.runs');if(r)r.scrollTop=sc;const tb=S.querySelector('.tb');if(tb)tb.scrollTop=tsc}
@@ -402,7 +402,7 @@ const acts={
  sit:e=>act('sit',{seat:+e.dataset.seat}),
  begin:()=>act('start'),next:()=>act('next'),tolobby:()=>act('lobby'),
  draw:()=>act('draw'),undo:()=>act('undo'),back:()=>act('back'),work:()=>act('autowork'),
- open:()=>act('open',{groups:groupIds()}),pair:()=>act('open',{pair:1,groups:groupIds()}),pwork:()=>act('pairwork',{groups:groupIds()}),
+ open:()=>act('open',{groups:groupIds()}),pair:()=>V.players[V.me].open?act('pairwork',{groups:groupIds()}):act('open',{pair:1,groups:groupIds()}),
  sort:()=>arrange(seriesFor(V.hand)),psort:()=>arrange(pairList(V.hand).filter(V.players[V.me].open==1?strictPair:isPair)),
  voice:voiceToggle,
  mute:()=>{mute=mute?0:1;store('okeyMute',mute);render();snd('tak')},
