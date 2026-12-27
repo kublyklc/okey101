@@ -189,6 +189,10 @@ table{background:#00000033}td,th{border-color:#d9b45f55}
 .rim{position:absolute;left:-2px;top:-2px;overflow:visible;pointer-events:none}
 .rim rect{fill:none;stroke-width:3}.rim .yol{stroke:#00000088}
 .rim #tm{filter:drop-shadow(0 0 3px #00000099);transition:stroke-dasharray .25s linear,stroke .25s linear}
+/* rakiplerin taşları küçük, isim kutusunun ucuna biner */
+.tag.mini{width:50px;height:24px;pointer-events:none}
+.tag.mini .fan b{width:16px;height:22px;padding-top:1px;border-radius:3px;font-size:13px;line-height:19px;letter-spacing:-.5px;box-shadow:0 2px 0 #a8a294,0 2px 4px #00000099}
+.tag.mini .fan.gold b{box-shadow:0 2px 0 #8a5f0a,0 0 6px #ffd45acc}.tag.mini .fan b::after{display:none}
 </style></head><body><main id="s"></main>
 <div id="chat" hidden><div class="tabs" role="tablist"><button type="button" role="tab" data-tab="log" aria-selected="true">Mesajlar</button><button type="button" role="tab" data-tab="notes" aria-selected="false">Bildirimler</button></div><div id="log" aria-live="polite"></div><div id="notes" aria-live="polite" hidden></div><div class="row"><input id="say" maxlength="120" placeholder="Mesaj yaz" aria-label="Mesaj"><button id="sendb">Gönder</button></div></div>
 <script>
@@ -351,7 +355,7 @@ function render(){if(!V)return;
  const me=V.me,seat=r=>(me+r)%4,mine=V.turn==me,playing=V.phase=='play',g=groups(),sum=g.reduce((a,x)=>a+meldV(x),0),pc=g.filter(V.players[V.me].open==1?strictPair:isPair).length;
  // isim kutusu sabit boyutta; el açılınca yanında yalnızca ilk açışın değeri durur (kendi kutunda isim yok)
  const name=(R,x,y)=>{const i=seat(R),p=V.players[i],on=(holding()?(V.me+hold.p)%4:V.turn)==i&&playing,side=R%2;
-  const tag=p.open?`<div class="a tag" style="${['left:860px;top:431px','right:6px;top:329px','left:520px;top:14px','left:6px;top:329px'][R]}">${openTiles(p)}</div>`:'';
+  const tag=p.open?`<div class="a tag${R?' mini':''}" style="${['left:860px;top:431px','right:5px;top:159px','left:486px;top:19px','left:5px;top:159px'][R]}">${openTiles(p)}</div>`:'';
   if(!R)return tag;
   return at(x,y,`<span class="ad">${!V.seats[i].bot&&!V.seats[i].online?'⚠ ':''}${nm(i)}${vMark(i)}</span>${on&&!holding()?timeRim(side):''}`).replace('class="a"',`class="a pl ${side?'side':''} ${on?'on':''} ${on&&!holding()?'timed':''}"`)+tag};
  const side=(R,pos)=>name(R,0,245).replace('left:0px;',pos+'transform:translateY(-50%);');
