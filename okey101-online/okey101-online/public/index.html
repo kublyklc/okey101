@@ -165,6 +165,15 @@ table{background:#00000033}td,th{border-color:#d9b45f55}
 #fshelp{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;background:#000b;padding:12px}
 #fshelp>div{max-width:430px;max-height:100%;overflow:auto;display:flex;flex-direction:column;gap:8px;padding:16px 20px;border-radius:14px;background:var(--ceviz);border:2px solid var(--pirinc);color:var(--krem);font-size:15px;line-height:1.4}#fshelp ol{padding-left:20px}
 .ov .homeb{position:absolute;left:16px;top:12px;min-width:0;width:150px}
+/* skor tablosu: her oyuncunun altında Sayı / Ceza / Rekor; renkler masa temasıyla aynı */
+.tb{flex:0 1 auto;min-height:0;max-height:440px;overflow:auto;user-select:text}
+.sheet{border-collapse:separate;border-spacing:0;border-top:1px solid #d9b45f55;border-left:1px solid #d9b45f55;background:#00000033;font-variant-numeric:tabular-nums;font-size:14px;line-height:20px}
+.sheet th,.sheet td{border:0;border-right:1px solid #d9b45f55;border-bottom:1px solid #d9b45f55;padding:1px 6px;min-width:62px;height:22px;text-align:center}
+.sheet tr{color:var(--krem);font-weight:400}
+.sheet thead{position:sticky;top:0;z-index:1}.sheet thead th{background:#154a31;font-weight:700}.sheet thead tr:first-child th{font-size:16px;height:26px;white-space:nowrap}
+.sheet tbody th{min-width:52px;font-weight:700}.sheet .g{border-right:2px solid #d9b45f99}
+.sheet tfoot{position:sticky;bottom:0}.sheet tfoot th,.sheet tfoot td{background:#0f3a26;color:#ffd45a;font-size:18px;font-weight:700;height:30px}
+.sheet td.c{color:#ff8b76}.sheet td.k{color:#9df08a;font-weight:700}
 </style></head><body><main id="s"></main>
 <div id="chat" hidden><div class="tabs" role="tablist"><button type="button" role="tab" data-tab="log" aria-selected="true">Mesajlar</button><button type="button" role="tab" data-tab="notes" aria-selected="false">Bildirimler</button></div><div id="log" aria-live="polite"></div><div id="notes" aria-live="polite" hidden></div><div class="row"><input id="say" maxlength="120" placeholder="Mesaj yaz" aria-label="Mesaj"><button id="sendb">Gönder</button></div></div>
 <script>
@@ -304,10 +313,13 @@ function lobby(){const host=V.host==V.me,link=location.origin+'/?oda='+V.code;
  ${host?'<button data-a="begin">Oyunu başlat</button>':'<p>Kurucunun oyunu başlatması bekleniyor.</p>'}<small>Boş sandalyeler botlarla doldurulur.<br>Eşli oyunda karşılıklı oturanlar takım olur.</small></div></div></div>`}
 const nm=i=>esc(V.seats[i].name);
 const vBtn=()=>`<button class="b" data-a="voice">${vLabel()}</button>`;
+// her oyuncu (eşlide takım) için Sayı / Ceza / Rekor sütunları; Toplam = sayı + ceza + rekor
+function sheet(names,hands,N,tot){const cell=(v,c)=>`<td class="${c}">${v}</td>`;
+ const body=Array.from({length:Math.max(N,hands.length)},(_,k)=>{const h=hands[k];return`<tr><th class="g">${k+1}</th>${names.map((_,i)=>h?cell(h.r[i]-h.pen[i]+h.odul[i],'')+cell(h.pen[i]||'','c')+cell(h.odul[i]?-h.odul[i]:'','k g'):cell('','')+cell('','c')+cell('','k g')).join('')}</tr>`}).join('');
+ return`<table class="sheet"><thead><tr><th class="g" rowspan="2">El</th>${names.map(n=>`<th class="g" colspan="3">${n}</th>`).join('')}</tr><tr>${names.map(()=>'<th>Sayı</th><th>Ceza</th><th class="g">Rekor</th>').join('')}</tr></thead><tbody>${body}</tbody><tfoot><tr><th class="g">Toplam</th>${tot.map(v=>`<td class="g" colspan="3">${v}</td>`).join('')}</tr></tfoot></table>`}
 function table(){const rows=V.T?[`${nm(0)} + ${nm(2)}`,`${nm(1)} + ${nm(3)}`]:[0,1,2,3].map(nm),pts=r=>V.T?[r[0]+r[2],r[1]+r[3]]:r;
- const cells=(r,p,q=[0,0,0,0])=>{const c=pts(p),o=pts(q);return pts(r.map((v,i)=>v-p[i]+q[i])).map((v,k)=>v+(c[k]?` <small>+${c[k]} ceza</small>`:'')+(o[k]?` <small>-${o[k]} rekor</small>`:''))};
- const tot=pts([0,1,2,3].map(i=>V.H.reduce((a,r)=>a+r[i],0))),row=(h,r)=>`<tr><th>${h}</th>${r.map(v=>`<td>${v}</td>`).join('')}</tr>`;
- return{rows,tot,html:`<div class="tb"><table>${row('El',rows)}${V.H.map((r,i)=>row(i+1,cells(r,V.HP[i],V.HO?.[i]))).join('')}${row('Toplam',tot)}</table></div>`}}
+ const tot=pts([0,1,2,3].map(i=>V.H.reduce((a,r)=>a+r[i],0))),hands=V.H.map((r,i)=>({r:pts(r),pen:pts(V.HP[i]||[0,0,0,0]),odul:pts(V.HO?.[i]||[0,0,0,0])}));
+ return{rows,tot,html:`<div class="tb">${sheet(rows,hands,V.N,tot)}</div>`}}
 function ending(){const T=table(),r=V.result,done=V.phase=='over',min=Math.min(...T.tot),host=V.host==V.me;
  return`<div class="a ov"><button class="b homeb" data-a="gohome">Ana Menü</button><h2>${r.win<0?'Orta bitti':nm(r.win)+(r.kafa?' kafadan bitirdi':' eli bitirdi')}${r.okey?' (okey ile)':''}${r.cift?' (çiftten)':''}</h2>${done?`<h2 style="color:#ffd45a">Oyunun kazananı: ${T.rows.filter((_,i)=>T.tot[i]==min).join(', ')} (${min} puan)</h2>`:''}${T.html}${host?`<button data-a="${done?'tolobby':'next'}">${done?'Yeni oyun':`Sonraki el (${V.H.length+1}/${V.N})`}</button>`:'<p>Kurucu bekleniyor.</p>'}</div>`}
 const left=()=>Math.max(0,Math.ceil((V.left-(Date.now()-got))/1000));
@@ -332,7 +344,7 @@ function render(){if(!V)return;
   const R=Math.max(10,Math.ceil(cells.length/2)),rh=Math.min(35,Math.floor(361/R)),pos=k=>k<R?[k+1,1]:[k-R+1,2];
   return`<div class="a board runs" style="left:94px;width:686px"><div class="slots${rh<31?' sik':''}" style="--rh:${rh}px">${cells.map((c,k)=>c.map((h,j)=>h.replace('SLOT',`style="grid-row:${pos(k)[0]};grid-column:${pos(k)[1]}${j?';margin-left:208px':''}"`)).join('')).join('')}</div></div>`};
  const board=(x,w,pair)=>`<div class="a board pairs" style="left:${x}px;width:${w}px">${V.table.map((m,i)=>(m.type=='pair')==pair?`<div class="m" data-m="${i}">${m.ts.map(t=>tile(t)).join('')}</div>`:'').join('')}</div>`;
- const sc=S.querySelector('.runs')?.scrollTop||0;S.innerHTML=runs()+board(864,218,true)+name(0,860,428)+name(2,437,6).replace('left:437px','left:437px;transform:translateX(-50%);text-align:center')+side(3,'left:6px;')+side(1,'right:6px;')+
+ const sc=S.querySelector('.runs')?.scrollTop||0,tsc=S.querySelector('.tb')?.scrollTop||0;S.innerHTML=runs()+board(864,218,true)+name(0,860,428)+name(2,437,6).replace('left:437px','left:437px;transform:translateX(-50%);text-align:center')+side(3,'left:6px;')+side(1,'right:6px;')+
  pile(2,22,20)+pile(3,22,390,'id="take"')+pile(1,1096,20)+pile(0,1096,390,'id="drop"')+
  at(1096,475,'<small>Atma alanı</small>')+at(22,475,'<small>Soldan al</small>')+
  at(785,58,`<div class="pill">${V.T?'Eşli':'Tekli'}</div><div class="pill">${Math.min(V.H.length+(playing?1:0),V.N)}/${V.N} El</div><div style="margin-top:125px" title="Gösterge">${tile(V.ind)}</div><div class="t draw" data-a="draw" data-n="${V.deck}" style="margin-top:11px" title="Taş çek, ortada ${V.deck} taş" aria-label="Taş çek, ortada ${V.deck} taş"></div>`).replace('left:785px;top:58px','left:785px;top:58px;width:74px;display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center')+
@@ -342,7 +354,7 @@ function render(){if(!V)return;
  at(166,434,`<button data-a="open">Seri aç</button> <button data-a="pair">Çift aç</button> <button data-a="work">Taşları işle</button> <button data-a="pwork">Çift işle</button> <button class="b" data-a="undo" ${V.canUndo?'':'disabled'}>Geri topla</button>`)+
  `<div id="rack" class="a">${slots.map((id,i)=>`<div class="sl" data-s="${i}">${id!==null&&tileById(id)?tile(tileById(id),'data-h="1"'):''}</div>`).join('')}</div>`+
  '<div class="a top">'+vBtn()+'<button class="b" data-a="radio">📻 Radyo</button>'+`<button class="b" data-a="chat">Sohbet${U?` (${U})`:''}</button>`+'<button class="b" data-a="scores">Skor tablosu</button>'+'<button class="b" data-a="menu">Menü</button>'+'</div>'+
- (showT?`<div class="a ov"><h2>Skor tablosu (${V.H.length}/${V.N} el tamamlandı)</h2>${table().html}<button data-a="scores">Oyuna dön</button></div>`:V.phase!='play'?ending():'');const r=S.querySelector('.runs');if(r)r.scrollTop=sc}
+ (showT?`<div class="a ov"><h2>Skor tablosu (${V.H.length}/${V.N} el tamamlandı)</h2>${table().html}<button data-a="scores">Oyuna dön</button></div>`:V.phase!='play'?ending():'');const r=S.querySelector('.runs');if(r)r.scrollTop=sc;const tb=S.querySelector('.tb');if(tb)tb.scrollTop=tsc}
 setInterval(()=>{if(!V||V.phase!='play')return;const l=left();paint();if(V.turn==V.me&&l&&l<=10&&l!=lt){lt=l;snd('tick')}},250);
 
 // ---- girdiler ----
