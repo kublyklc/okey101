@@ -336,25 +336,33 @@ async function goHome(){const a=auth;voiceStop(1);await act('leave');es?.close()
 const flying=new Set(),seenPile=new Set();let released=null,pressed=null;
 addEventListener('pointerdown',e=>pressed=[e.clientX,e.clientY],true);
 addEventListener('pointerup',e=>released=pressed&&Math.hypot(e.clientX-pressed[0],e.clientY-pressed[1])>6?{x:e.clientX,y:e.clientY,at:Date.now()}:null,true);
-function snap(){const rack=new Map([...S.querySelectorAll('#rack .t[data-id]')].map(e=>[e.dataset.id,e.getBoundingClientRect()]));
+function frame(){const tiles=q=>new Map([...S.querySelectorAll(q)].map(e=>[e.dataset.id,e.getBoundingClientRect()]));
  const piles=[...S.querySelectorAll('.d')].map(e=>({id:e.querySelector('.t')?.dataset.id,r:e.getBoundingClientRect()}));
- const d=S.querySelector('.t.draw');return{rack,piles,deck:d?+d.dataset.n:0,dr:d?.getBoundingClientRect()}}
-function fly(el,from){const id=el.dataset.id,to=el.getBoundingClientRect(),c=el.cloneNode(true);
- c.removeAttribute('data-id');c.removeAttribute('data-h');c.classList.add('fly');c.style.width=el.offsetWidth+'px';c.style.height=el.offsetHeight+'px';
- if(released&&Date.now()-released.at<700){from={left:released.x-24*K,top:released.y-33*K};released=null}
+ const d=S.querySelector('.t.draw');return{rack:tiles('#rack .t[data-id]'),board:tiles('[data-m] .t[data-id]'),piles,turn:(V?(V.turn-V.me+4)%4:0),deck:d?+d.dataset.n:0,dr:d?.getBoundingClientRect()}}
+function fly(el,from,delay=0,unseen=false){const id=el.dataset.id,to=el.getBoundingClientRect(),c=el.cloneNode(true);
+ c.removeAttribute('data-id');c.removeAttribute('data-h');c.classList.add('fly');c.style.width='48px';c.style.height='66px';
+ if(released&&Date.now()-released.at<700){from={left:released.x-24*K,top:released.y-33*K,width:48*K};released=null}
  flying.add(id);el.style.visibility='hidden';document.body.append(c);
- const at=(r,k)=>`translate(${r.left}px,${r.top}px) scale(${k})`,done=()=>{c.remove();flying.delete(id);S.querySelectorAll(`.t[data-id="${id}"]`).forEach(e=>e.style.visibility='')};
- c.animate([{transform:at(from,K*1.15)},{transform:at(to,K)}],{duration:280,easing:'cubic-bezier(.2,.7,.3,1)',fill:'forwards'}).finished.then(done,done)}
-function animateMoves(a){const b=snap();
+ // sırasını bekleyen rakip taşı görünmez; benimki ıstakadaki yerinde bekler
+ if(delay&&unseen){c.style.visibility='hidden';setTimeout(()=>c.style.visibility='',delay)}
+ const at=(r,k=1)=>`translate(${r.left}px,${r.top}px) scale(${r.width/48*k})`,done=()=>{c.remove();flying.delete(id);S.querySelectorAll(`.t[data-id="${id}"]`).forEach(e=>e.style.visibility='')};
+ c.animate([{transform:at(from,1.1)},{transform:at(to)}],{duration:300,delay,easing:'cubic-bezier(.2,.7,.3,1)',fill:'both'}).finished.then(done,done)}
+function animateMoves(a){const b=frame();
  flying.forEach(id=>S.querySelectorAll(`.t[data-id="${id}"]`).forEach(e=>e.style.visibility='hidden'));
- const fresh=[...b.rack.keys()].filter(id=>!a.rack.has(id)),dealt=!a.rack.size||fresh.length>2;
+ const fresh=[...b.rack.keys()].filter(id=>!a.rack.has(id)),dealt=!a.rack.size||fresh.length>2&&!fresh.some(id=>a.board.has(id));
  if(dealt){seenPile.clear();b.piles.forEach(p=>p.id&&seenPile.add(p.id));return}
- for(const id of fresh){const left=a.piles[1],from=left?.id===id?left.r:b.deck<a.deck?a.dr:null,el=S.querySelector(`#rack .t[data-id="${id}"]`);if(from&&el)fly(el,from)}
- // atılan taş: benimki ıstakadan, diğerleri kendi taraflarından gelir
- const s=S.getBoundingClientRect(),side=[[566,0],[0,215],[1130,215]];
+ if(S.querySelector('.ov'))return;
+ for(const id of fresh){const left=a.piles[1],from=left?.id===id?left.r:a.board.get(id)||(b.deck<a.deck?a.dr:null),el=S.querySelector(`#rack .t[data-id="${id}"]`);if(from&&el)fly(el,from)}
+ const s=S.getBoundingClientRect(),side=[[566,500],[1130,215],[566,0],[0,215]],seat=i=>({left:s.left+side[i][0]*K,top:s.top+side[i][1]*K,width:48*K});
+ // yere açılan taşlar per per (çiftte çift çift) sırayla iner
+ let step=0;released=b.board.size>a.board.size+1?null:released;
+ for(const m of S.querySelectorAll('[data-m]')){const els=[...m.querySelectorAll('.t[data-id]')].filter(e=>!a.board.has(e.dataset.id)&&!flying.has(e.dataset.id));if(!els.length)continue;
+  const delay=step++*260;els.forEach(e=>{const mine=a.rack.get(e.dataset.id);fly(e,mine||seat(a.turn),delay,!mine)});if(delay)setTimeout(()=>snd('tak'),delay)}
+ // atılan taş perlerden sonra gider: benimki ıstakadan, diğerleri kendi taraflarından gelir
+ const owner=[2,3,1,0];
  b.piles.forEach((p,i)=>{if(!p.id||p.id===a.piles[i]?.id||seenPile.has(p.id))return;seenPile.add(p.id);
-  const el=S.querySelectorAll('.d')[i].querySelector('.t'),from=i==3?a.rack.get(p.id):{left:s.left+side[i][0]*K,top:s.top+side[i][1]*K};if(from)fly(el,from)})}
-const drawTable=render;render=function(){const a=snap();drawTable.apply(this,arguments);animateMoves(a)};
+  const el=S.querySelectorAll('.d')[i].querySelector('.t'),mine=a.rack.get(p.id),from=i==3?mine:seat(owner[i]);if(from)fly(el,from,step*260,i!=3)})}
+const drawTable=render;render=function(){const a=frame();drawTable.apply(this,arguments);animateMoves(a)};
 // Sayfa yenilenirse aynı koltuğa dön.
 (async()=>{const code=(new URLSearchParams(location.search).get('oda')||'').toUpperCase(),token=code&&store('okey:'+code);
  if(token){const r=await post('/api/join',{code,token});if(!r.error)return connect({code:r.code,token:r.token})}
