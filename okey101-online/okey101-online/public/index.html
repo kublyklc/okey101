@@ -268,17 +268,19 @@ S.onchange=e=>{if(e.target.id=='el'||e.target.id=='es'){const N=S.querySelector(
 function send(){const v=box.value.trim();if(!v)return;box.value='';act('chat',{text:v})}
 document.getElementById('sendb').onclick=send;box.onkeydown=e=>{if(e.key=='Enter'&&!e.isComposing)send()};
 S.onpointerdown=e=>{const el=e.target.closest('[data-h],#take .t,[data-a=draw]');if(!el||!V||V.phase!='play')return;e.preventDefault();drag={el,at:Date.now(),draw:el.dataset.a=='draw',x:e.clientX,y:e.clientY,own:!!el.dataset.h,id:+el.dataset.id}};
-onpointermove=e=>{if(!drag)return;if(!drag.g){if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<6)return;drag.g=drag.el.cloneNode(true);drag.g.classList.add('ghost');if(drag.t)document.body.classList.add('drag');if(drag.draw){drag.g.className='t w ghost';drag.g.textContent='';drag.g.removeAttribute('data-a')}document.body.append(drag.g)}
+onpointermove=e=>{if(!drag)return;if(!drag.g){if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<6)return;drag.g=drag.el.cloneNode(true);drag.g.classList.add('ghost');if(drag.own)document.body.classList.add('drag');if(drag.draw){drag.g.className='t w ghost';drag.g.textContent='';drag.g.removeAttribute('data-a')}else drag.el.style.opacity=0;document.body.append(drag.g)}
  drag.g.style.transform=`translate3d(${e.clientX-24*K}px,${e.clientY-33*K}px,0) scale(${K})`};
 onpointercancel=()=>{document.body.classList.remove('drag');if(drag){drag.g?.remove();drag=null;render()}};
-onpointerup=e=>{document.body.classList.remove('drag');if(!drag)return;if(drag.draw&&(drag.g||Date.now()-drag.at>400))noDraw=Date.now();const{id,own,g,draw:draws}=drag;drag=null;g?.remove();const u=document.elementFromPoint(e.clientX,e.clientY),q=s=>u?.closest(s);
+onpointerup=e=>{document.body.classList.remove('drag');if(!drag)return;if(drag.draw&&(drag.g||Date.now()-drag.at>400))noDraw=Date.now();const{id,own,g,el,draw:draws}=drag;drag=null;el.style.opacity='';
+ // atma/işleme sunucudan cevap gelene kadar gizli kalır; reddedilirse geri görünür
+ const gone=(type,o)=>{el.style.opacity=0;act(type,o).then(r=>{if(r.error)render()})};g?.remove();const u=document.elementFromPoint(e.clientX,e.clientY),q=s=>u?.closest(s);
  if(!own){if(!g){if(!draws)act('take');return}
   if(!q('#rack'))return render();const sl=q('[data-s]');pending=sl?+sl.dataset.s:null;act(draws?'draw':'take').then(r=>{if(r.error)pending=null});return}
  if(!g){const now=Date.now();if(last.id===id&&now-last.at<400){last={};act('discard',{id})}else last={id,at:now};return}
  const sl=q('[data-s]'),m=q('[data-m]');
  if(sl){const from=slots.indexOf(id),to=+sl.dataset.s;if(from>=0){[slots[from],slots[to]]=[slots[to],id];act('rack',{groups:groupIds()})}render()}
- else if(q('#drop'))act('discard',{id});
- else if(m)act('work',{id,meld:+m.dataset.m,side:sideAt(m,V.table[m.dataset.m],e.clientX)});
+ else if(q('#drop'))gone('discard',{id});
+ else if(m)gone('work',{id,meld:+m.dataset.m,side:sideAt(m,V.table[m.dataset.m],e.clientX)});
  else render()};
 
 // tam ekran: düğmeler her çizimde yenilendiği için tek bir ortak dinleyici
@@ -347,22 +349,27 @@ function fly(el,from,delay=0,unseen=false){const id=el.dataset.id,to=el.getBound
  if(delay&&unseen){c.style.visibility='hidden';setTimeout(()=>c.style.visibility='',delay)}
  const at=(r,k=1)=>`translate(${r.left}px,${r.top}px) scale(${r.width/48*k})`,done=()=>{c.remove();flying.delete(id);S.querySelectorAll(`.t[data-id="${id}"]`).forEach(e=>e.style.visibility='')};
  c.animate([{transform:at(from,1.1)},{transform:at(to)}],{duration:300,delay,easing:'cubic-bezier(.2,.7,.3,1)',fill:'both'}).finished.then(done,done)}
+let busy=0; // açılan perlerin yere inmesinin biteceği an
 function animateMoves(a){const b=frame();
  flying.forEach(id=>S.querySelectorAll(`.t[data-id="${id}"]`).forEach(e=>e.style.visibility='hidden'));
  const fresh=[...b.rack.keys()].filter(id=>!a.rack.has(id)),dealt=!a.rack.size||fresh.length>2&&!fresh.some(id=>a.board.has(id));
- if(dealt){seenPile.clear();b.piles.forEach(p=>p.id&&seenPile.add(p.id));return}
+ if(dealt){busy=0;seenPile.clear();b.piles.forEach(p=>p.id&&seenPile.add(p.id));return}
  if(S.querySelector('.ov'))return;
  for(const id of fresh){const left=a.piles[1],from=left?.id===id?left.r:a.board.get(id)||(b.deck<a.deck?a.dr:null),el=S.querySelector(`#rack .t[data-id="${id}"]`);if(from&&el)fly(el,from)}
  const s=S.getBoundingClientRect(),side=[[566,500],[1130,215],[566,0],[0,215]],seat=i=>({left:s.left+side[i][0]*K,top:s.top+side[i][1]*K,width:48*K});
  // yere açılan taşlar per per (çiftte çift çift) sırayla iner
- let step=0;released=b.board.size>a.board.size+1?null:released;
+ let step=0;const wait=Math.max(0,busy-Date.now());released=b.board.size>a.board.size+1?null:released;
  for(const m of S.querySelectorAll('[data-m]')){const els=[...m.querySelectorAll('.t[data-id]')].filter(e=>!a.board.has(e.dataset.id)&&!flying.has(e.dataset.id));if(!els.length)continue;
-  const delay=step++*260;els.forEach(e=>{const mine=a.rack.get(e.dataset.id);fly(e,mine||seat(a.turn),delay,!mine)});if(delay)setTimeout(()=>snd('tak'),delay)}
+  const delay=wait+step++*260;els.forEach(e=>{const mine=a.rack.get(e.dataset.id);fly(e,mine||seat(a.turn),delay,!mine)});if(delay)setTimeout(()=>snd('tak'),delay)}
+ if(step)busy=Date.now()+wait+(step-1)*260+300;
+ const after=busy>Date.now()?busy-Date.now()+150:0;
  // atılan taş perlerden sonra gider: benimki ıstakadan, diğerleri kendi taraflarından gelir
  const owner=[2,3,1,0];
  b.piles.forEach((p,i)=>{if(!p.id||p.id===a.piles[i]?.id||seenPile.has(p.id))return;seenPile.add(p.id);
-  const el=S.querySelectorAll('.d')[i].querySelector('.t'),mine=a.rack.get(p.id),from=i==3?mine:seat(owner[i]);if(from)fly(el,from,step*260,i!=3)})}
-const drawTable=render;render=function(){const a=frame();drawTable.apply(this,arguments);animateMoves(a)};
+  const el=S.querySelectorAll('.d')[i].querySelector('.t'),mine=a.rack.get(p.id),from=i==3?mine:seat(owner[i]);if(from)fly(el,from,after,i!=3)})}
+const drawTable=render;render=function(){const a=frame();drawTable.apply(this,arguments);
+ if(drag?.g&&!drag.draw)S.querySelectorAll(`#rack .t[data-id="${drag.id}"],#take .t[data-id="${drag.id}"]`).forEach(e=>e.style.opacity=0);
+ animateMoves(a)};
 // Sayfa yenilenirse aynı koltuğa dön.
 (async()=>{const code=(new URLSearchParams(location.search).get('oda')||'').toUpperCase(),token=code&&store('okey:'+code);
  if(token){const r=await post('/api/join',{code,token});if(!r.error)return connect({code:r.code,token:r.token})}
