@@ -82,7 +82,7 @@ function api(route, d) {
     const text = clean(d.text, 120), now = Date.now();
     if (text && now - (g.seats[seat].lastChat || 0) > 600) {
       g.seats[seat].lastChat = now;
-      g.say(`${g.seats[seat].name}: ${text}`, 'chat'); g.fx('msg');
+      g.say(text, 'chat', { by: seat, name: g.seats[seat].name }); g.fx('msg');
     }
   } else if (d.a == 'leave') { // ana menüye dönen oyuncunun koltuğu bota geçer
     const name = g.seats[seat].name;

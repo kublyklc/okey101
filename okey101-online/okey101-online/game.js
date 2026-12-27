@@ -48,7 +48,7 @@ class Game {
   }
   name(i) { return this.seats[i] ? this.seats[i].name : BOTS[i] + ' (bot)'; }
   auto(i) { return !this.seats[i] || !this.seats[i].online; }
-  say(text, kind = 'ev') { this.log.push({ id: ++this.seq, text, kind }); if (this.log.length > 150) this.log.shift(); if (kind == 'fine') this.fx('fine'); }
+  say(text, kind = 'ev', who) { this.log.push({ id: ++this.seq, text, kind, ...who }); if (this.log.length > 150) this.log.shift(); if (kind == 'fine') this.fx('fine'); }
 
   start() { this.H = []; this.HP = []; this.HO = []; this.log = []; this.newHand(); }
   newHand() {
