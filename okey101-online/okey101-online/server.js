@@ -16,7 +16,8 @@ const rooms = new Map(); // kod -> {game, streams:Set, idleSince}
 const clean = (s, max) => String(s ?? '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, max);
 const newCode = () => crypto.randomBytes(4).toString('hex').toUpperCase();
 const send = (res, event, data) => res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
-const hostSeat = g => g.seats.findIndex(s => s && s.online);
+// kurucu: odaya en önce giren çevrim içi oyuncu (sandalye değiştirmek kurucuyu değiştirmez)
+const hostSeat = g => g.seats.indexOf(g.seats.filter(s => s && s.online).sort((a, b) => a.no - b.no)[0]);
 
 function broadcast(room) {
   const g = room.game, host = hostSeat(g);
@@ -37,7 +38,7 @@ function seatPlayer(room, name) {
   const i = [0, 2, 1, 3].find(i => !g.seats[i]);
   if (i === undefined) return null;
   const token = crypto.randomBytes(16).toString('hex');
-  g.seats[i] = { name, token, online: false };
+  g.seats[i] = { name, token, online: false, no: room.joins = (room.joins || 0) + 1 };
   if (g.phase != 'lobby') g.say(`${name} oyuna katıldı ve ${i + 1}. koltuktaki botun yerine geçti.`);
   return token;
 }
