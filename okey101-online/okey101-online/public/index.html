@@ -176,7 +176,12 @@ table{background:#00000033}td,th{border-color:#d9b45f55}
 .sheet td.c{color:#ff8b76}.sheet td.k{color:#9df08a;font-weight:700}
 .pl,.pl.on{box-sizing:border-box;width:150px;height:34px;padding:0 6px;line-height:30px;white-space:nowrap;text-align:center;font-size:15px}
 .pl.side{width:34px;height:150px;padding:6px 0;line-height:30px}
-.tag{box-sizing:border-box;width:80px;height:25px;line-height:22px;border-radius:8px;text-align:center;font-size:14px;font-weight:700;white-space:nowrap;background:var(--ceviz);border:1px solid var(--pirinc);color:#9df08a;box-shadow:0 2px 6px #00000077;pointer-events:none}
+.tag{width:76px;height:34px;display:flex;justify-content:center;align-items:flex-start}
+.fan{display:flex}
+.fan b{box-sizing:border-box;width:23px;height:31px;margin-left:-1px;padding-top:2px;border-radius:4px;text-align:center;font:800 17px/19px system-ui,sans-serif;color:#b3261e;background:linear-gradient(#fff,#e9e6df);border:1px solid #b9b3a5;box-shadow:0 3px 0 #a8a294,0 4px 6px #00000088;transform-origin:50% 100%;position:relative}
+.fan b::after{content:'';position:absolute;left:50%;bottom:3px;width:6px;height:6px;margin-left:-3px;border-radius:50%;background:#cfccc4;box-shadow:inset 0 1px 1px #00000055}
+.fan.gold b{color:#4a2b00;background:linear-gradient(145deg,#fff3b0,#f2c443 45%,#d79a16 70%,#ffe07a);border-color:#9c6d0c;box-shadow:0 3px 0 #8a5f0a,0 0 8px #ffd45acc}
+.fan.gold b::after{background:#b98512}
 .tbar{width:864px;height:7px;border-radius:4px 4px 0 0;background:#00000066;overflow:hidden;pointer-events:none}
 .tbar i{display:block;height:100%;transition:width .25s linear,background-color .25s linear}
 .pl .ad{display:block;overflow:hidden;text-overflow:ellipsis;width:100%;height:100%}
@@ -203,6 +208,9 @@ function snd(k,at=0){if(!ac||mute||!volume)return;
  else if(k=='tick')tone(1500,at,.04,.12,'square');
  else if(k=='msg')tone(1200,at,.12,.12)}
 // süre halkası: yeşil → sarı → kırmızı
+// el açanın yanındaki mini taşlar: çiftte aynı sayıdan iki taş, seride toplamın rakamları; rekor açışta altın
+const openTiles=p=>{const pair=p.open==2,gold=pair?p.ilk>=7:p.ilk>=150,d=pair?[p.ilk,p.ilk]:String(p.ilk).split(''),label=pair?p.ilk+' Çift':'Seri '+p.ilk;
+  return`<span class="fan${gold?' gold':''}" role="img" aria-label="${label}${gold?' (rekor)':''}" title="${label}">${d.map((x,i)=>`<b style="transform:rotate(${(i-(d.length-1)/2)*7}deg) translateY(${Math.abs(i-(d.length-1)/2)*2}px)">${x}</b>`).join('')}</span>`};
 const timeColor=f=>`hsl(${Math.round(f>.5?50+(f-.5)*2*75:f*2*50)} 85% 50%)`;
 const barStyle=f=>`width:${(f*100).toFixed(1)}%;background:${timeColor(f)}`;
 const rimStyle=f=>`stroke:${timeColor(f)};stroke-dasharray:${(f*100).toFixed(1)} 100`;
@@ -343,7 +351,7 @@ function render(){if(!V)return;
  const me=V.me,seat=r=>(me+r)%4,mine=V.turn==me,playing=V.phase=='play',g=groups(),sum=g.reduce((a,x)=>a+meldV(x),0),pc=g.filter(V.players[V.me].open==1?strictPair:isPair).length;
  // isim kutusu sabit boyutta; el açılınca yanında yalnızca ilk açışın değeri durur (kendi kutunda isim yok)
  const name=(R,x,y)=>{const i=seat(R),p=V.players[i],on=(holding()?(V.me+hold.p)%4:V.turn)==i&&playing,side=R%2;
-  const tag=p.open?`<div class="a tag" style="${['left:860px;top:430px','right:4px;top:328px','left:520px;top:18px','left:4px;top:328px'][R]}">${p.open==2?p.ilk+' Çift':'Seri '+p.ilk}</div>`:'';
+  const tag=p.open?`<div class="a tag" style="${['left:860px;top:431px','right:6px;top:329px','left:520px;top:14px','left:6px;top:329px'][R]}">${openTiles(p)}</div>`:'';
   if(!R)return tag;
   return at(x,y,`<span class="ad">${!V.seats[i].bot&&!V.seats[i].online?'⚠ ':''}${nm(i)}${vMark(i)}</span>${on&&!holding()?timeRim(side):''}`).replace('class="a"',`class="a pl ${side?'side':''} ${on?'on':''} ${on&&!holding()?'timed':''}"`)+tag};
  const side=(R,pos)=>name(R,0,245).replace('left:0px;',pos+'transform:translateY(-50%);');
