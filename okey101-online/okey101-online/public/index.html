@@ -226,7 +226,7 @@ body{position:fixed;margin:0;height:auto;top:env(safe-area-inset-top,0px);right:
 .tut{position:absolute;right:-7px;top:-9px;width:22px;height:22px;border-radius:50%;z-index:3;cursor:grab;touch-action:none;opacity:0;pointer-events:none;background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%27M12%202v20M2%2012h20M8.5%205.5%2012%202l3.5%203.5M8.5%2018.5%2012%2022l3.5-3.5M5.5%208.5%202%2012l3.5%203.5M18.5%208.5%2022%2012l-3.5%203.5%27%20stroke%3D%27%23fff%27%20stroke-width%3D%275%27/%3E%3Cpath%20d%3D%27M12%202v20M2%2012h20M8.5%205.5%2012%202l3.5%203.5M8.5%2018.5%2012%2022l3.5-3.5M5.5%208.5%202%2012l3.5%203.5M18.5%208.5%2022%2012l-3.5%203.5%27%20stroke%3D%27%23d8201c%27%20stroke-width%3D%272.4%27/%3E%3C/svg%3E") center/contain no-repeat}
 .tut::after{content:"";position:absolute;inset:-6px}
 .tut.gor{opacity:1;pointer-events:auto}
-.grupg{position:fixed;left:0;top:0;display:flex;gap:1px;z-index:9;pointer-events:none;transform-origin:0 0;filter:drop-shadow(0 8px 6px #00000077)}.grupg[hidden]{display:none}.grupg .t{width:51px;margin:0}
+.grupg{position:fixed;left:0;top:0;display:flex;gap:1px;z-index:9;pointer-events:none;transform-origin:0 0;filter:drop-shadow(0 8px 6px #00000077)}.grupg[hidden]{display:none}.grupg .t{width:51px;margin:0}.grupg .tut{opacity:1}
 </style></head><body><main id="s"></main>
 <div id="chat" hidden><div class="tabs" role="tablist"><button type="button" role="tab" data-tab="log" aria-selected="true">Mesajlar</button><button type="button" role="tab" data-tab="notes" aria-selected="false">Bildirimler</button></div><div id="log" aria-live="polite"></div><div id="notes" aria-live="polite" hidden></div><div class="row"><input id="say" maxlength="120" placeholder="Mesaj yaz" aria-label="Mesaj"><button id="sendb">Gönder</button></div></div>
 <script>
@@ -503,10 +503,10 @@ S.addEventListener('pointerover',e=>{if(e.pointerType!='touch')tutGoster(e)});
 addEventListener('pointerdown',e=>{if(e.pointerType=='touch')tutGoster(e)});
 S.addEventListener('pointerdown',e=>{const h=e.target.closest('.tut');if(!h)return;e.preventDefault();const[s,n]=h.dataset.grp.split('-').map(Number),g=document.createElement('div');g.className='grupg';g.hidden=true;
  rafYuvalari().slice(s,s+n).forEach(x=>{const t=x.querySelector('.t'),c=t.cloneNode(true);c.removeAttribute('data-h');c.style.height=t.offsetHeight+'px';g.append(c)});
- document.body.append(g);grup={s,n,g,eski:slots.slice(s,s+n),x:e.clientX,y:e.clientY}});
+ g.insertAdjacentHTML('beforeend','<i class="tut"></i>');document.body.append(g);grup={s,n,g,eski:slots.slice(s,s+n),x:e.clientX,y:e.clientY}});
 // işaretçi, taşınan grubun sağ üst köşesindedir
 const grupKose=e=>({x:e.clientX-(grup.n*52-7)*K,y:e.clientY-8*K});
-const grupGizle=v=>rafYuvalari().slice(grup.s,grup.s+grup.n).forEach(x=>{const t=x.querySelector('.t');if(t)t.style.opacity=v});
+const grupGizle=v=>rafYuvalari().slice(grup.s,grup.s+grup.n).forEach(x=>{x.querySelectorAll('.t,.tut').forEach(t=>t.style.opacity=v)});
 addEventListener('pointermove',e=>{if(!grup)return;if(grup.g.hidden&&Math.hypot(e.clientX-grup.x,e.clientY-grup.y)<6)return;grup.g.hidden=false;grupGizle(0);const k=grupKose(e);grup.g.style.transform=`translate(${k.x}px,${k.y}px) scale(${K})`});
 function grupBirak(e){if(!grup)return;const{s,n,g,eski}=grup,k=grupKose(e),tasindi=!g.hidden;grupGizle('');g.remove();grup=null;if(!tasindi||e.type=='pointercancel'||!eski.every((v,i)=>slots[s+i]===v))return;
  let hedef=-1,en=80*K;rafYuvalari().forEach((x,i)=>{const r=x.getBoundingClientRect(),d=Math.hypot(r.left+r.width/2-k.x-26*K,r.top+r.height/2-k.y-33*K);if(d<en){en=d;hedef=i}});
