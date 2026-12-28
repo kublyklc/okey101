@@ -160,7 +160,7 @@ table{background:#00000033}td,th{border-color:#d9b45f55}
 /* sıkışınca genişlik aynı kalır, yalnızca taş boyu kısalır */
 .r13 .t,.sg .t{height:calc(var(--rh,35px)/.51 - 2.6px)}.slots.sik .t{overflow:hidden;line-height:1}.slots.sik .t::before,.slots.sik .t::after{display:none}
 #msg{line-height:20px;white-space:nowrap}
-.pill{width:60px;font-size:15px}
+.pill{width:74px;font-size:15px}
 #toast{position:absolute;left:50%;top:50%;width:292px;transform-origin:0 0;z-index:5;pointer-events:none;font-size:13px;line-height:16px;padding:4px 10px;border-radius:8px;background:#2b1608ee;border:1px solid var(--pirinc);color:var(--krem)}#toast[hidden]{display:none}
 .bycode{display:flex;gap:8px;width:260px}.ov .bycode input{flex:1;width:0;text-transform:uppercase}.ov .bycode button{min-width:0;font-size:16px}
 #mbox .vrow span{font-size:13px}#mbox small{font-size:12px;opacity:.85}#mbox{max-height:580px;overflow:auto}#mbox>*{flex:none}
@@ -427,10 +427,10 @@ function render(){if(!V)return;
   const R=Math.max(10,Math.ceil(cells.length/2)),rh=Math.min(35,Math.floor(361/R)),pos=k=>k<R?[k+1,1]:[k-R+1,2];
   return`<div class="a board runs" style="left:94px;width:686px"><div class="slots${rh<31?' sik':''}" style="--rh:${rh}px">${cells.map((c,k)=>c.map((h,j)=>h.replace('SLOT',`style="grid-row:${pos(k)[0]};grid-column:${pos(k)[1]}${j?';margin-left:208px':''}"`)).join('')).join('')}</div></div>`};
  const board=(x,w,pair)=>`<div class="a board pairs" style="left:${x}px;width:${w}px">${V.table.map((m,i)=>(m.type=='pair')==pair?`<div class="m" data-m="${i}">${m.ts.map(t=>tile(t)).join('')}</div>`:'').join('')}</div>`;
- const sc=S.querySelector('.runs')?.scrollTop||0,tsc=S.querySelector('.sb')?.scrollTop||0;S.innerHTML=runs()+board(864,218,true)+name(0,860,428)+name(2,437,13).replace('left:437px','left:437px;transform:translateX(-50%);text-align:center')+side(3,'left:13px;')+side(1,'right:13px;')+
+ const sc=S.querySelector('.runs')?.scrollTop||0,tsc=S.querySelector('.sb')?.scrollTop||0;S.innerHTML=runs()+board(874,208,true)+name(0,860,428)+name(2,437,13).replace('left:437px','left:437px;transform:translateX(-50%);text-align:center')+side(3,'left:13px;')+side(1,'right:13px;')+
  pile(2,22,20)+pile(3,22,390,'id="take"')+pile(1,1096,20)+pile(0,1096,390,'id="drop"')+
  
- at(785,58,`<div class="pill">${V.T?'Eşli':'Tekli'}</div><div class="pill">${Math.min(V.H.length+(playing?1:0),V.N)}/${V.N} El</div>${modPills(V.ceza,V.rekor,V.yardim)}<div style="margin-top:26px" title="Gösterge">${tile(V.ind)}</div><div class="t draw" data-a="draw" data-n="${V.deck}" style="margin-top:11px" title="Taş çek, ortada ${V.deck} taş" aria-label="Taş çek, ortada ${V.deck} taş"></div>`).replace('left:785px;top:58px','left:785px;top:58px;width:74px;display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center')+
+ at(790,58,`<div class="pill">${V.T?'Eşli':'Tekli'}</div><div class="pill">${Math.min(V.H.length+(playing?1:0),V.N)}/${V.N} El</div>${modPills(V.ceza,V.rekor,V.yardim)}<div style="margin-top:26px" title="Gösterge">${tile(V.ind)}</div><div class="t draw" data-a="draw" data-n="${V.deck}" style="margin-top:11px" title="Taş çek, ortada ${V.deck} taş" aria-label="Taş çek, ortada ${V.deck} taş"></div>`).replace('left:790px;top:58px','left:790px;top:58px;width:74px;display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center')+
  timeBar()+at(774,450,`<div class="bubs"><div class="bub ${sum>=101?'ok':''}" title="Per toplamı">${sum}</div><div class="bub" title="Çift sayısı">${pc} çift</div></div>`)+
  (V.yardim?at(18,504,'<button class="b big" data-a="psort"><span class="ic"><i>5</i><i>5</i></span><span>ÇİFT<br>DİZ</span></button>')+at(1062,504,'<button class="b big" data-a="sort"><span class="ic"><i>1</i><i>2</i><i>3</i></span><span>SERİ<br>DİZ</span></button>'):'')+
  (V.taken?at(22,349,'<button class="b" data-a="back" style="width:62px;height:36px;padding:0;font-size:13px;line-height:15px">Geri<br>bırak</button>'):'')+
