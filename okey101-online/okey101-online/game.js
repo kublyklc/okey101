@@ -376,7 +376,7 @@ class Game {
     this.P.forEach((P, i) => { if (P.odul) this.say(`${this.name(i)} -101 rekor: ${P.pc >= 7 ? '7 ve üstü çift' : '150 ve üstü seri'} açtı.`); });
     this.H.push(sc); this.HP.push(this.P.map(P => P.pen)); this.result = { win, okey: !!okey, cift, kafa }; this.fx('end');
     this.say(`${win < 0 ? 'Orta bitti' : this.name(win) + (kafa ? ' kafadan bitirdi' : ' eli bitirdi')}${okey ? (kafa ? ' (okeyle)' : ' (okeyle: puanlar 2 kat)') : ''}${cift ? ' (çiftten: puanlar 2 kat)' : ''}.`);
-    this.P.forEach((P, i) => { if (i != win && !P.open && !mate(i)) this.say(`${this.name(i)} +${kafa ? K4 : 202 * x} ceza: ${kafa ? 'kafadan bitildi' : 'el açmadı'}.`, 'fine'); });
+    this.P.forEach((P, i) => { if (i != win && !P.open && !mate(i)) this.say(`${this.name(i)} +${kafa ? K4 : 202 * x}: ${kafa ? 'kafadan bitildi' : 'el açmadı'}.`); });
     if (this.H.length >= this.N) this.phase = 'over';
   }
 
