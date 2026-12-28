@@ -222,6 +222,11 @@ body{position:fixed;margin:0;height:auto;top:env(safe-area-inset-top,0px);right:
 .sw.yesil input:checked+i{background:#62cf5a}
 .pill.mod.yardim{background:linear-gradient(#c9f7b4,#85dc6c);color:#123d10}
 #rack .t{-webkit-touch-callout:none;-webkit-user-select:none}
+.sl{position:relative}
+.tut{position:absolute;right:-7px;top:-9px;width:22px;height:22px;border-radius:50%;z-index:3;cursor:grab;touch-action:none;opacity:0;pointer-events:none;background:linear-gradient(#ffe39a,#d9a020);box-shadow:0 0 0 1px #5a3a0a,0 2px 4px #000000aa;font:700 15px/22px sans-serif;text-align:center;color:#3f2400}
+.tut::before{content:"✥";font-style:normal}.tut::after{content:"";position:absolute;inset:-6px}
+.tut.gor{opacity:1;pointer-events:auto}
+.grupg{position:fixed;left:0;top:0;display:flex;gap:1px;z-index:9;pointer-events:none;transform-origin:0 0;filter:drop-shadow(0 8px 6px #00000077)}.grupg[hidden]{display:none}.grupg .t{width:51px;margin:0}
 </style></head><body><main id="s"></main>
 <div id="chat" hidden><div class="tabs" role="tablist"><button type="button" role="tab" data-tab="log" aria-selected="true">Mesajlar</button><button type="button" role="tab" data-tab="notes" aria-selected="false">Bildirimler</button></div><div id="log" aria-live="polite"></div><div id="notes" aria-live="polite" hidden></div><div class="row"><input id="say" maxlength="120" placeholder="Mesaj yaz" aria-label="Mesaj"><button id="sendb">Gönder</button></div></div>
 <script>
@@ -436,7 +441,7 @@ function render(){if(!V)return;
  (V.yardim?at(34,496,'<button class="b big" data-a="psort"><span class="ic"><i>5</i><i>5</i></span><span>ÇİFT<br>DİZ</span></button>')+at(1046,496,'<button class="b big" data-a="sort"><span class="ic"><i>1</i><i>2</i><i>3</i></span><span>SERİ<br>DİZ</span></button>'):'')+
  (V.taken?at(22,349,'<button class="b" data-a="back" style="width:62px;height:36px;padding:0;font-size:13px;line-height:15px">Geri<br>bırak</button>'):'')+
  at(166,434,`<button data-a="open">Seri aç</button> <button data-a="pair">Çift aç</button> ${V.yardim?'<button data-a="work">Taşları işle</button> ':''}<button class="b" data-a="undo" ${V.canUndo?'':'disabled'}>Geri topla</button>`)+
- `<div id="rack" class="a">${slots.map((id,i)=>`<div class="sl" data-s="${i}">${id!==null&&tileById(id)?okeyYuzu(id,mark(id,tile(tileById(id),'data-h="1"')),V.yardim):''}</div>`).join('')}</div>`+
+ `<div id="rack" class="a">${(m=>slots.map((id,i)=>yuva(m,i,id!==null&&tileById(id)?okeyYuzu(id,mark(id,tile(tileById(id),'data-h="1"')),V.yardim):'')).join(''))(tutamaclar(slots.map(id=>id!==null&&tileById(id)||null),x=>meldV(x)||(V.players[V.me].open==1?strictPair:isPair)(x)))}</div>`+
  '<div class="a top">'+vBtn()+'<button class="b" data-a="radio">📻 Radyo</button>'+`<button class="b chatbtn" data-a="chat" aria-label="Sohbet${U?`, ${U} yeni mesaj`:''}">Sohbet${U?`<span class="say">${U>99?'99+':U}</span>`:''}</button>`+'<button class="b" data-a="menu">Menü</button>'+'</div>'+
  (showT?`<div class="a ov"><h2>Skor tablosu (${V.H.length}/${V.N} el tamamlandı)</h2>${table().html}<button data-a="scores">Oyuna dön</button></div>`:V.phase!='play'?ending():'');const r=S.querySelector('.runs');if(r)r.scrollTop=sc;const tb=S.querySelector('.sb');if(tb)tb.scrollTop=tsc}
 setInterval(()=>{if(!V||V.phase!='play')return;const l=left();paint();if(V.turn==V.me&&l&&l<=10&&l!=lt){lt=l;snd('tick')}},250);
@@ -475,6 +480,38 @@ const acikTas=html=>html.replace(' w" title="Okey','');
 const okeyYuzu=(id,html,yardim)=>yardim||kapali.has(id)?html:html.replace(' w" title="Okey','');
 function okeyCevir(id){const q=()=>S.querySelector(`#rack .t[data-id="${id}"]`),don=(a,b,fill)=>q()?.animate?.([{transform:`perspective(300px) rotateY(${a}deg)`},{transform:`perspective(300px) rotateY(${b}deg)`}],{duration:140,fill});
  don(0,90,'forwards');setTimeout(()=>{kapali.has(id)?kapali.delete(id):kapali.add(id);render();don(-90,0,'none')},140)}
+// dizili per ya da çiftin sağ üstündeki tutamaç: basılı tutup sürükleyince grup birlikte taşınır
+let ustunde='',grup=null;
+function tutamaclar(a,gecerli){const m={};for(let r=0;r<32;r+=16)for(let i=r,s=-1;i<=r+16;i++){
+ if(i<r+16&&a[i]!=null){if(s<0)s=i}else if(s>=0){if(i-s>1&&gecerli(a.slice(s,i)))for(let k=s;k<i;k++)m[k]={ad:s+'-'+(i-s),son:k==i-1};s=-1}}return m}
+const yuva=(m,i,ic)=>`<div class="sl" data-s="${i}"${m[i]?` data-grp="${m[i].ad}"`:''}>${ic}${m[i]?.son?`<i class="tut${ustunde==m[i].ad?' gor':''}" data-grp="${m[i].ad}" title="Peri taşı"></i>`:''}</div>`;
+// s'den başlayan n taşı hedef yuvaya koyar; oradaki gruplar bölünmeden yana kayar
+function grupTasi(a,s,n,hedef){const b=[...a];b.fill(null,s,s+n);
+ const r=hedef-hedef%16,bl=[],y={s:Math.min(hedef%16,16-n),t:a.slice(s,s+n)};
+ for(let i=0,k=-1;i<=16;i++){if(i<16&&b[r+i]!=null){if(k<0)k=i}else if(k>=0){bl.push({s:k,t:b.slice(r+k,r+i)});k=-1}}
+ const dolu=bl.reduce((t,x)=>t+x.t.length,n);if(dolu>16)return a;
+ const ara=dolu+bl.length<=16?1:0,orta=x=>x.s+x.t.length/2,L=[...bl,y].sort((p,q)=>orta(p)-orta(q)),j=L.indexOf(y);
+ for(let i=j+1;i<L.length;i++)L[i].s=Math.max(L[i].s,L[i-1].s+L[i-1].t.length+ara);
+ for(let i=j-1;i>=0;i--)L[i].s=Math.min(L[i].s,L[i+1].s-ara-L[i].t.length);
+ let son=0;for(const x of L){x.s=Math.max(x.s,son);son=x.s+x.t.length+ara}
+ let bas=16;for(let i=L.length-1;i>=0;i--){L[i].s=Math.min(L[i].s,bas-L[i].t.length);bas=L[i].s-ara}
+ b.fill(null,r,r+16);L.forEach(x=>x.t.forEach((v,i)=>b[r+x.s+i]=v));return b}
+const rafYuvalari=()=>[...S.querySelectorAll('#rack .sl')];
+// farede üstüne gelince, telefonda perin bir taşına dokununca tutamaç görünür
+const tutGoster=e=>{ustunde=e.target.closest('#rack .sl')?.dataset.grp||'';S.querySelectorAll('.tut').forEach(t=>t.classList.toggle('gor',t.dataset.grp===ustunde))};
+S.addEventListener('pointerover',e=>{if(e.pointerType!='touch')tutGoster(e)});
+addEventListener('pointerdown',e=>{if(e.pointerType=='touch')tutGoster(e)});
+S.addEventListener('pointerdown',e=>{const h=e.target.closest('.tut');if(!h)return;e.preventDefault();const[s,n]=h.dataset.grp.split('-').map(Number),g=document.createElement('div');g.className='grupg';g.hidden=true;
+ rafYuvalari().slice(s,s+n).forEach(x=>{const t=x.querySelector('.t'),c=t.cloneNode(true);c.removeAttribute('data-h');c.style.height=t.offsetHeight+'px';g.append(c)});
+ document.body.append(g);grup={s,n,g,eski:slots.slice(s,s+n),x:e.clientX,y:e.clientY}});
+// işaretçi, taşınan grubun sağ üst köşesindedir
+const grupKose=e=>({x:e.clientX-(grup.n*52-7)*K,y:e.clientY-8*K});
+const grupGizle=v=>rafYuvalari().slice(grup.s,grup.s+grup.n).forEach(x=>{const t=x.querySelector('.t');if(t)t.style.opacity=v});
+addEventListener('pointermove',e=>{if(!grup)return;if(grup.g.hidden&&Math.hypot(e.clientX-grup.x,e.clientY-grup.y)<6)return;grup.g.hidden=false;grupGizle(0);const k=grupKose(e);grup.g.style.transform=`translate(${k.x}px,${k.y}px) scale(${K})`});
+function grupBirak(e){if(!grup)return;const{s,n,g,eski}=grup,k=grupKose(e),tasindi=!g.hidden;grupGizle('');g.remove();grup=null;if(!tasindi||e.type=='pointercancel'||!eski.every((v,i)=>slots[s+i]===v))return;
+ let hedef=-1,en=80*K;rafYuvalari().forEach((x,i)=>{const r=x.getBoundingClientRect(),d=Math.hypot(r.left+r.width/2-k.x-26*K,r.top+r.height/2-k.y-33*K);if(d<en){en=d;hedef=i}});
+ if(hedef>=0){slots=grupTasi(slots,s,n,hedef);act('rack',{groups:groupIds()});render()}}
+addEventListener('pointerup',grupBirak);addEventListener('pointercancel',grupBirak);
 S.oncontextmenu=e=>{if(e.target.closest('#rack'))e.preventDefault()};
 S.onpointerdown=e=>{const el=e.target.closest('[data-h],#take .t,[data-a=draw]');if(!el||!V||V.phase!='play')return;e.preventDefault();drag={el,at:Date.now(),draw:el.dataset.a=='draw',x:e.clientX,y:e.clientY,own:!!el.dataset.h,id:+el.dataset.id};
  clearTimeout(uzun);const d=drag;if(!V.yardim&&d.own&&tileById(d.id)?.w)uzun=setTimeout(()=>{if(drag===d&&!d.g){drag=null;last={};okeyCevir(d.id)}},450)};
