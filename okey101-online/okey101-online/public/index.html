@@ -217,6 +217,10 @@ body{position:fixed;margin:0;height:auto;top:env(safe-area-inset-top,0px);right:
 .sheet{table-layout:fixed;flex:none}.sheet th,.sheet td{box-sizing:border-box;min-width:0}
 .sheet.orta,.sheet.alt{border-top:0}
 .sb{min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;scrollbar-width:none}.sb::-webkit-scrollbar{display:none}
+/* yardımlı mod: işlek taşın altındaki yuvada kırmızı yıldız */
+.t.isl::after{content:"★";background:radial-gradient(circle at 50% 35%,#ff6258,#b80f0c);color:#fff;font:13px/18px sans-serif;text-align:center;box-shadow:0 0 0 1px #8c0b09,0 0 5px #e5231caa}
+.sw.yesil input:checked+i{background:#62cf5a}
+.pill.mod.yardim{background:linear-gradient(#c9f7b4,#85dc6c);color:#123d10}
 </style></head><body><main id="s"></main>
 <div id="chat" hidden><div class="tabs" role="tablist"><button type="button" role="tab" data-tab="log" aria-selected="true">Mesajlar</button><button type="button" role="tab" data-tab="notes" aria-selected="false">Bildirimler</button></div><div id="log" aria-live="polite"></div><div id="notes" aria-live="polite" hidden></div><div class="row"><input id="say" maxlength="120" placeholder="Mesaj yaz" aria-label="Mesaj"><button id="sendb">Gönder</button></div></div>
 <script>
@@ -260,9 +264,17 @@ const frac=()=>Math.max(0,Math.min(1,(V.left-(Date.now()-got))/(V.total||60000))
 const sideAt=(el,m,x)=>{if(!el.classList.contains('r13'))return;const r=el.getBoundingClientRect(),col=Math.floor((x-r.left)/r.width*13)+1;return col<=m.s+(m.ts.length-1)/2?'pre':'post'};
 let pending=null;
 // yeni taşı bırakılan yuvaya koy; doluysa yanındakileri boşluğa doğru kaydır
-function insertAt(a,v,to){const from=a.indexOf(v);if(from<0)return;a[from]=null;const row=to-to%16;let g=-1;
- for(let i=to;i<row+16&&g<0;i++)if(a[i]===null)g=i;for(let i=to-1;i>=row&&g<0;i--)if(a[i]===null)g=i;
- if(g<0){a[from]=a[to];a[to]=v;return}for(let i=g;i>to;i--)a[i]=a[i-1];for(let i=g;i<to;i++)a[i]=a[i+1];a[to]=v}
+function insertAt(a,v,to,after){const from=a.indexOf(v);if(from<0)return;a[from]=null;
+ if(a[to]===null){a[to]=v;return} // boş yere doğrudan
+ const row=to-to%16,i=to+(after?1:0); // v, i-1 ile i arasına girer
+ // en yakın boşluğa doğru kaydır; iki grubu birbirine yapıştıracak boşluk en son seçilir
+ const cost=(g,d)=>d-(g==from?.5:0)+(g!=from&&g>row&&g<row+15&&a[g-1]!==null&&a[g+1]!==null?100:0);
+ let r=-1,l=-1,cr=1e9,cl=1e9;
+ for(let g=i;g<row+16;g++)if(a[g]===null){const c=cost(g,g-i);if(c<cr){cr=c;r=g}}
+ for(let g=i-1;g>=row;g--)if(a[g]===null){const c=cost(g,i-1-g);if(c<cl){cl=c;l=g}}
+ if(r<0&&l<0){a[from]=a[to];a[to]=v;return} // sıra tamamen dolu
+ if(cr<=cl){for(let k=r;k>i;k--)a[k]=a[k-1];a[i]=v}else{for(let k=l;k<i-1;k++)a[k]=a[k+1];a[i-1]=v}}
+const rightHalf=(sl,x)=>{const r=sl.getBoundingClientRect();return x>r.left+r.width/2};
 let noDraw=0;
 // seri açan için: yalnızca okey joker sayılır, gösterge kendi değeriyle kullanılır
 const strictPair=ts=>ts.length==2&&(ts.some(t=>t.w)||(ts[0].c==ts[1].c&&ts[0].n==ts[1].n));
@@ -294,10 +306,10 @@ function apply(n){
  drawLog();render();voiceSync();radioSync()}
 function syncRack(){const have=new Map(V.hand.map(t=>[t.id,t])),holes=[];
  slots=slots.map((id,i)=>{if(id!==null&&!have.has(id)){holes.push(i);return null}return id});
- if(slots.every(id=>id===null)){V.hand.forEach((t,i)=>slots[i]=t.id);arrange(seriesFor(V.hand));return} // el dizili gelir
+ if(slots.every(id=>id===null)){V.hand.forEach((t,i)=>slots[i]=t.id);if(V.yardim)arrange(seriesFor(V.hand));else act('rack',{groups:groupIds()});return} // yardımlıda el dizili gelir
  const fresh=V.hand.filter(t=>!slots.includes(t.id));
  for(const t of fresh){let i=holes.length?holes.shift():slots.lastIndexOf(null);if(i<0)i=slots.indexOf(null);slots[i]=t.id}
- if(fresh.length&&pending!==null){insertAt(slots,fresh[0].id,pending);pending=null;act('rack',{groups:groupIds()})}}
+ if(fresh.length&&pending!==null){insertAt(slots,fresh[0].id,...pending);pending=null;act('rack',{groups:groupIds()})}}
 // sohbet sekmeleri: oyuncu yazışmaları ayrı, oyun bildirimleri ayrı
 let tab='log';
 const noteClass=(t,fine)=>fine?'fine':/rekor/.test(t)?'rekor':/çift (açtı|işledi)/.test(t)?'cift':/seri açtı/.test(t)?'seri':/bitirdi|Orta bitti/.test(t)?'son':/el başladı/.test(t)?'el':/taşını aldı/.test(t)?'aldi':'';
@@ -314,6 +326,7 @@ function drawLog(){const fresh=V.log.filter(l=>l.id>seen);
 
 // ---- kurallar (yalnızca ıstaka göstergesi ve dizme için) ----
 const tileById=id=>V.hand.find(t=>t.id===id);
+const mark=(id,html)=>V.isl?.includes(id)?html.replace('class="t ','class="t isl '):html;
 const isGos=t=>!t.fake&&t.c==V.ind.c&&t.n==V.ind.n;
 function meldV(ts){const r=ts.filter(t=>!t.w),L=ts.length;if(L<3||!r.length)return 0;
  const i=ts.findIndex(t=>!t.w),s=ts[i].n-i;
@@ -359,13 +372,13 @@ const tile=(t,extra='')=>`<div class="t ${t.fake?'f':'c'+t.c}${t.w?' w" title="O
 const at=(x,y,h,attr='')=>`<div class="a" style="left:${x}px;top:${y}px" ${attr}>${h}</div>`;
 // kaydırmalı aç/kapa düğmesi ve masadaki mod etiketleri
 const sw=(id,label,cls,on,locked)=>`<label class="sw ${cls}"><input type="checkbox" role="switch" id="${id}"${on?' checked':''}${locked?' disabled':''}><i></i><span>${label}</span></label>`;
-const modes=(ceza,rekor,locked)=>`<div class="modlar">${sw('mc','Ceza','kirmizi',ceza,locked)}${sw('mr','Rekor','altin',rekor,locked)}</div>`;
-const modPills=(ceza,rekor)=>`<div class="pill mod${ceza?' ceza':''}">${ceza?'Cezalı':'Cezasız'}</div><div class="pill mod${rekor?' rekor':''}">${rekor?'Rekorlu':'Rekorsuz'}</div>`;
+const modes=(ceza,rekor,yardim,locked)=>`<div class="modlar">${sw('mc','Ceza','kirmizi',ceza,locked)}${sw('mr','Rekor','altin',rekor,locked)}${sw('my','Yardım','yesil',yardim,locked)}</div>`;
+const modPills=(ceza,rekor,yardim)=>`<div class="pill mod${ceza?' ceza':''}">${ceza?'Cezalı':'Cezasız'}</div><div class="pill mod${rekor?' rekor':''}">${rekor?'Rekorlu':'Rekorsuz'}</div><div class="pill mod${yardim?' yardim':''}">${yardim?'Yardımlı':'Yardımsız'}</div>`;
 const saved=k=>store(k)==='0'?0:1; // son seçilen mod; hiç seçilmediyse açık
 function start(err=''){const code=new URLSearchParams(location.search).get('oda');
  S.innerHTML=`<div class="a ov">${fsBtn('fsb')}<h1>101 Okey</h1><label>Adın <input class="name" id="nm" maxlength="14" value="${esc(store('okeyName')||'')}"></label>`+
- (code?`<button data-a="join">${esc(code)} odasına katıl</button><button class="b" data-a="forget">Yeni oda kur</button>`:`${modes(saved('okeyCeza'),saved('okeyRekor'))}<button data-a="solo">Tekli Oyun</button><button data-a="duo">Eşli Oyun</button><button data-a="create">Online Oyun</button><div class="bycode"><input id="kod" maxlength="8" placeholder="Oda kodu" aria-label="Oda kodu" autocomplete="off" autocapitalize="characters"><button class="b" data-a="joincode">Katıl</button></div>`)+`<p>${esc(err)}</p></div>`}
-async function enter(route,data){const name=document.getElementById('nm').value.trim();store('okeyName',name);const r=await post(route,{name,ceza:saved('okeyCeza'),rekor:saved('okeyRekor'),...data});if(r.error)return start(r.error);connect({code:r.code,token:r.token});return 1}
+ (code?`<button data-a="join">${esc(code)} odasına katıl</button><button class="b" data-a="forget">Yeni oda kur</button>`:`${modes(saved('okeyCeza'),saved('okeyRekor'),saved('okeyYardim'))}<button data-a="solo">Tekli Oyun</button><button data-a="duo">Eşli Oyun</button><button data-a="create">Online Oyun</button><div class="bycode"><input id="kod" maxlength="8" placeholder="Oda kodu" aria-label="Oda kodu" autocomplete="off" autocapitalize="characters"><button class="b" data-a="joincode">Katıl</button></div>`)+`<p>${esc(err)}</p></div>`}
+async function enter(route,data){const name=document.getElementById('nm').value.trim();store('okeyName',name);const r=await post(route,{name,ceza:saved('okeyCeza'),rekor:saved('okeyRekor'),yardim:saved('okeyYardim'),...data});if(r.error)return start(r.error);connect({code:r.code,token:r.token});return 1}
 // oda ekranı: dört sandalyeli masa; boş sandalyeye tıklayan oraya oturur (0 alt, 1 sağ, 2 üst, 3 sol: oyundaki sıra yönü)
 function seatV(i){const s=V.seats[i],me=i==V.me,team=V.T?(i%2?'B':'A'):'';
  const who=s.bot?'Boş sandalye':esc(s.name)+vMark(i),note=s.bot?'Oturmak için tıkla':me?'Sen':!s.online?'bağlantısı koptu':'oturuyor';
@@ -373,7 +386,7 @@ function seatV(i){const s=V.seats[i],me=i==V.me,team=V.T?(i%2?'B':'A'):'';
 function lobby(){const host=V.host==V.me,link=location.origin+'/?oda='+V.code;
  return`<div class="a ov lobby"><button class="b homeb" data-a="gohome">Ana Menü</button>${fsBtn('fsb')}<h2>Oda ${V.code}</h2><div class="lnk"><input readonly value="${esc(link)}" aria-label="Davet linki"><button data-a="copy">Linki kopyala</button></div><p>${esc(msg)}</p>
  <div class="hall"><div class="masa">${[0,1,2,3].map(seatV).join('')}<div class="cuha"><span>101</span>OKEY</div></div>
- <div class="side2"><label>El sayısı <input id="el" type="number" min="1" max="50" value="${V.N}" ${host?'':'disabled'}></label><label>Oyun türü <select id="es" ${host?'':'disabled'}><option value="0">Tek</option><option value="1" ${V.T?'selected':''}>Eşli</option></select></label>${modes(V.ceza,V.rekor,!host)}
+ <div class="side2"><label>El sayısı <input id="el" type="number" min="1" max="50" value="${V.N}" ${host?'':'disabled'}></label><label>Oyun türü <select id="es" ${host?'':'disabled'}><option value="0">Tek</option><option value="1" ${V.T?'selected':''}>Eşli</option></select></label>${modes(V.ceza,V.rekor,V.yardim,!host)}
  ${vBtn()}<button class="b" data-a="radio">📻 Radyo</button>
  ${host?'<button data-a="begin">Oyunu başlat</button>':'<p>Kurucunun oyunu başlatması bekleniyor.</p>'}<small>Boş sandalyeler botlarla doldurulur.<br>Eşli oyunda karşılıklı oturanlar takım olur.</small></div></div></div>`}
 const nm=i=>esc(V.seats[i].name);
@@ -417,12 +430,12 @@ function render(){if(!V)return;
  const sc=S.querySelector('.runs')?.scrollTop||0,tsc=S.querySelector('.sb')?.scrollTop||0;S.innerHTML=runs()+board(864,218,true)+name(0,860,428)+name(2,437,13).replace('left:437px','left:437px;transform:translateX(-50%);text-align:center')+side(3,'left:13px;')+side(1,'right:13px;')+
  pile(2,22,20)+pile(3,22,390,'id="take"')+pile(1,1096,20)+pile(0,1096,390,'id="drop"')+
  
- at(785,58,`<div class="pill">${V.T?'Eşli':'Tekli'}</div><div class="pill">${Math.min(V.H.length+(playing?1:0),V.N)}/${V.N} El</div>${modPills(V.ceza,V.rekor)}<div style="margin-top:59px" title="Gösterge">${tile(V.ind)}</div><div class="t draw" data-a="draw" data-n="${V.deck}" style="margin-top:11px" title="Taş çek, ortada ${V.deck} taş" aria-label="Taş çek, ortada ${V.deck} taş"></div>`).replace('left:785px;top:58px','left:785px;top:58px;width:74px;display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center')+
+ at(785,58,`<div class="pill">${V.T?'Eşli':'Tekli'}</div><div class="pill">${Math.min(V.H.length+(playing?1:0),V.N)}/${V.N} El</div>${modPills(V.ceza,V.rekor,V.yardim)}<div style="margin-top:26px" title="Gösterge">${tile(V.ind)}</div><div class="t draw" data-a="draw" data-n="${V.deck}" style="margin-top:11px" title="Taş çek, ortada ${V.deck} taş" aria-label="Taş çek, ortada ${V.deck} taş"></div>`).replace('left:785px;top:58px','left:785px;top:58px;width:74px;display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center')+
  timeBar()+at(774,450,`<div class="bubs"><div class="bub ${sum>=101?'ok':''}" title="Per toplamı">${sum}</div><div class="bub" title="Çift sayısı">${pc} çift</div></div>`)+
- at(18,504,'<button class="b big" data-a="psort"><span class="ic"><i>5</i><i>5</i></span><span>ÇİFT<br>DİZ</span></button>')+at(1062,504,'<button class="b big" data-a="sort"><span class="ic"><i>1</i><i>2</i><i>3</i></span><span>SERİ<br>DİZ</span></button>')+
+ (V.yardim?at(18,504,'<button class="b big" data-a="psort"><span class="ic"><i>5</i><i>5</i></span><span>ÇİFT<br>DİZ</span></button>')+at(1062,504,'<button class="b big" data-a="sort"><span class="ic"><i>1</i><i>2</i><i>3</i></span><span>SERİ<br>DİZ</span></button>'):'')+
  (V.taken?at(22,349,'<button class="b" data-a="back" style="width:62px;height:36px;padding:0;font-size:13px;line-height:15px">Geri<br>bırak</button>'):'')+
  at(166,434,`<button data-a="open">Seri aç</button> <button data-a="pair">Çift aç</button> <button data-a="work">Taşları işle</button> <button class="b" data-a="undo" ${V.canUndo?'':'disabled'}>Geri topla</button>`)+
- `<div id="rack" class="a">${slots.map((id,i)=>`<div class="sl" data-s="${i}">${id!==null&&tileById(id)?tile(tileById(id),'data-h="1"'):''}</div>`).join('')}</div>`+
+ `<div id="rack" class="a">${slots.map((id,i)=>`<div class="sl" data-s="${i}">${id!==null&&tileById(id)?mark(id,tile(tileById(id),'data-h="1"')):''}</div>`).join('')}</div>`+
  '<div class="a top">'+vBtn()+'<button class="b" data-a="radio">📻 Radyo</button>'+`<button class="b chatbtn" data-a="chat" aria-label="Sohbet${U?`, ${U} yeni mesaj`:''}">Sohbet${U?`<span class="say">${U>99?'99+':U}</span>`:''}</button>`+'<button class="b" data-a="menu">Menü</button>'+'</div>'+
  (showT?`<div class="a ov"><h2>Skor tablosu (${V.H.length}/${V.N} el tamamlandı)</h2>${table().html}<button data-a="scores">Oyuna dön</button></div>`:V.phase!='play'?ending():'');const r=S.querySelector('.runs');if(r)r.scrollTop=sc;const tb=S.querySelector('.sb');if(tb)tb.scrollTop=tsc}
 setInterval(()=>{if(!V||V.phase!='play')return;const l=left();paint();if(V.turn==V.me&&l&&l<=10&&l!=lt){lt=l;snd('tick')}},250);
@@ -447,9 +460,9 @@ const acts={
  scores:()=>{showT=!showT;chat.hidden=true;render()},
  chat:()=>{chat.hidden=!chat.hidden;U=0;render();if(!chat.hidden){showTab(tab);if(tab=='log')box.focus()}}};
 S.onclick=e=>{const a=e.target.closest('[data-a]');if(!a)return;if(a.dataset.a=='draw'&&Date.now()-noDraw<150)return;acts[a.dataset.a]?.(a)};
-S.onchange=e=>{const id=e.target.id;if(!['el','es','mc','mr'].includes(id))return;
- if(id=='mc'||id=='mr')store(id=='mc'?'okeyCeza':'okeyRekor',e.target.checked?'1':'0');
- if(V?.phase!='lobby')return;const q=x=>S.querySelector(x),N=q('#el').value,T=+q('#es').value,ceza=+q('#mc').checked,rekor=+q('#mr').checked;e.target.blur();act('settings',{N,T,ceza,rekor})};
+S.onchange=e=>{const id=e.target.id;if(!['el','es','mc','mr','my'].includes(id))return;
+ const key={mc:'okeyCeza',mr:'okeyRekor',my:'okeyYardim'}[id];if(key)store(key,e.target.checked?'1':'0');
+ if(V?.phase!='lobby')return;const q=x=>S.querySelector(x),N=q('#el').value,T=+q('#es').value,ceza=+q('#mc').checked,rekor=+q('#mr').checked,yardim=+q('#my').checked;e.target.blur();act('settings',{N,T,ceza,rekor,yardim})};
 function send(){const v=box.value.trim();if(!v)return;box.value='';act('chat',{text:v})}
 document.getElementById('sendb').onclick=send;box.onkeydown=e=>{if(e.key=='Enter'&&!e.isComposing)send()};
 S.onpointerdown=e=>{const el=e.target.closest('[data-h],#take .t,[data-a=draw]');if(!el||!V||V.phase!='play')return;e.preventDefault();drag={el,at:Date.now(),draw:el.dataset.a=='draw',x:e.clientX,y:e.clientY,own:!!el.dataset.h,id:+el.dataset.id}};
@@ -460,10 +473,10 @@ onpointerup=e=>{document.body.classList.remove('drag');if(!drag)return;if(drag.d
  // atma/işleme sunucudan cevap gelene kadar gizli kalır; reddedilirse geri görünür
  const gone=(type,o)=>{el.style.opacity=0;act(type,o).then(r=>{if(r.error)render()})};g?.remove();const u=document.elementFromPoint(e.clientX,e.clientY),q=s=>u?.closest(s);
  if(!own){if(!g){if(!draws)act('take');return}
-  if(!q('#rack'))return render();const sl=q('[data-s]');pending=sl?+sl.dataset.s:null;act(draws?'draw':'take').then(r=>{if(r.error)pending=null});return}
+  if(!q('#rack'))return render();const sl=q('[data-s]');pending=sl?[+sl.dataset.s,rightHalf(sl,e.clientX)]:null;act(draws?'draw':'take').then(r=>{if(r.error)pending=null});return}
  if(!g){const now=Date.now();if(last.id===id&&now-last.at<400){last={};act('discard',{id})}else last={id,at:now};return}
  const sl=q('[data-s]'),m=q('[data-m]');
- if(sl){const from=slots.indexOf(id),to=+sl.dataset.s;if(from>=0){[slots[from],slots[to]]=[slots[to],id];act('rack',{groups:groupIds()})}render()}
+ if(sl){const from=slots.indexOf(id),to=+sl.dataset.s;if(from>=0){insertAt(slots,id,to,rightHalf(sl,e.clientX));act('rack',{groups:groupIds()})}render()}
  else if(q('#drop'))gone('discard',{id});
  else if(m)gone('work',{id,meld:+m.dataset.m,side:sideAt(m,V.table[m.dataset.m],e.clientX)});
  else render()};
