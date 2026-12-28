@@ -417,9 +417,9 @@ function render(){if(!V)return;
   if(!R)return tag;
   return at(x,y,`<span class="ad">${!V.seats[i].bot&&!V.seats[i].online?'⚠ ':''}${nm(i)}${vMark(i)}</span>${on&&!holding()?timeRim(side):''}`).replace('class="a"',`class="a pl ${side?'side':''} ${on?'on':''} ${on&&!holding()?'timed':''}"`)+tag};
  const side=(R,pos)=>name(R,0,245).replace('left:0px;',pos+'transform:translateY(-50%);');
- const pile=(r,x,y,id='')=>{const t=V.players[seat(r)].top;return at(x,y,`<div class="d" ${id}>${t?tile(t):''}</div>`)};
- const runs=()=>{const slot=[];V.table.forEach((m,i)=>{if(m.type=='run')slot.push({h:`<div class="r13" data-m="${i}" SLOT>${m.ts.map((t,j)=>tile(t,`style="grid-column:${m.s+j};grid-row:1"`)).join('')}</div>`});
-  else if(m.type=='set')slot.push({h:`<div class="sg" data-m="${i}" SLOT>${m.ts.map(t=>tile(t)).join('')}</div>`,n:m.ts.length})});
+ const pile=(r,x,y,id='')=>{const t=V.players[seat(r)].top;return at(x,y,`<div class="d" ${id}>${t?acikTas(tile(t)):''}</div>`)};
+ const runs=()=>{const slot=[];V.table.forEach((m,i)=>{if(m.type=='run')slot.push({h:`<div class="r13" data-m="${i}" SLOT>${m.ts.map((t,j)=>masaTasi(t,`style="grid-column:${m.s+j};grid-row:1"`)).join('')}</div>`});
+  else if(m.type=='set')slot.push({h:`<div class="sg" data-m="${i}" SLOT>${m.ts.map(t=>masaTasi(t)).join('')}</div>`,n:m.ts.length})});
   // önce sol bölme (10 satır), sonra sağ bölme; 20'den fazla per olursa satırlar sıkışır, kaydırma olmaz
   // 4'lü perler tamamlanmıştır: ikisi aynı satırda, arada 4 boşlukla durur.
   // 20 satır yine yetmezse 3'lüler de yan yana dizilir (4. taş için yanlarında yer kalır).
@@ -427,7 +427,7 @@ function render(){if(!V)return;
   let cells=pack(4);if(cells.length>20)cells=pack(3);
   const R=Math.max(10,Math.ceil(cells.length/2)),rh=Math.min(35,Math.floor(361/R)),pos=k=>k<R?[k+1,1]:[k-R+1,2];
   return`<div class="a board runs" style="left:94px;width:686px"><div class="slots${rh<31?' sik':''}" style="--rh:${rh}px">${cells.map((c,k)=>c.map((h,j)=>h.replace('SLOT',`style="grid-row:${pos(k)[0]};grid-column:${pos(k)[1]}${j?';margin-left:208px':''}"`)).join('')).join('')}</div></div>`};
- const board=(x,w,pair)=>`<div class="a board pairs" style="left:${x}px;width:${w}px">${V.table.map((m,i)=>(m.type=='pair')==pair?`<div class="m" data-m="${i}">${m.ts.map(t=>tile(t)).join('')}</div>`:'').join('')}</div>`;
+ const board=(x,w,pair)=>`<div class="a board pairs" style="left:${x}px;width:${w}px">${V.table.map((m,i)=>(m.type=='pair')==pair?`<div class="m" data-m="${i}">${m.ts.map(t=>masaTasi(t)).join('')}</div>`:'').join('')}</div>`;
  const sc=S.querySelector('.runs')?.scrollTop||0,tsc=S.querySelector('.sb')?.scrollTop||0;S.innerHTML=runs()+board(874,208,true)+name(0,860,428)+name(2,437,13).replace('left:437px','left:437px;transform:translateX(-50%);text-align:center')+side(3,'left:13px;')+side(1,'right:13px;')+
  pile(2,22,20)+pile(3,22,390,'id="take"')+pile(1,1096,20)+pile(0,1096,390,'id="drop"')+
  
@@ -468,6 +468,10 @@ function send(){const v=box.value.trim();if(!v)return;box.value='';act('chat',{t
 document.getElementById('sendb').onclick=send;box.onkeydown=e=>{if(e.key=='Enter'&&!e.isComposing)send()};
 // yardımsız modda okey açık durur; basılı tutulunca dönerek kapanır, yine basılı tutulunca açılır
 const kapali=new Set();let uzun;
+// yardımsız modda yere açılan okey de açık durur
+const masaTasi=(t,extra)=>V.yardim?tile(t,extra):tile(t,extra).replace(' w" title="Okey','');
+// atılan okey iki modda da açık görünür
+const acikTas=html=>html.replace(' w" title="Okey','');
 const okeyYuzu=(id,html,yardim)=>yardim||kapali.has(id)?html:html.replace(' w" title="Okey','');
 function okeyCevir(id){const q=()=>S.querySelector(`#rack .t[data-id="${id}"]`),don=(a,b,fill)=>q()?.animate?.([{transform:`perspective(300px) rotateY(${a}deg)`},{transform:`perspective(300px) rotateY(${b}deg)`}],{duration:140,fill});
  don(0,90,'forwards');setTimeout(()=>{kapali.has(id)?kapali.delete(id):kapali.add(id);render();don(-90,0,'none')},140)}
