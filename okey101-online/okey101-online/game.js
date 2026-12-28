@@ -44,7 +44,7 @@ class Game {
   constructor(onChange, onFx) {
     this.onChange = onChange; this.fx = onFx;
     this.seats = [null, null, null, null]; // {name, token, online}
-    this.phase = 'lobby'; this.N = 15; this.T = 0; this.ceza = 1; this.rekor = 1; this.H = []; this.log = []; this.seq = 0; this.timer = null;
+    this.phase = 'lobby'; this.N = 15; this.T = 0; this.ceza = 1; this.rekor = 1; this.yardim = 1; this.H = []; this.log = []; this.seq = 0; this.timer = null;
   }
   name(i) { return this.seats[i] ? this.seats[i].name : BOTS[i] + ' (bot)'; }
   auto(i) { return !this.seats[i] || !this.seats[i].online; }
@@ -382,7 +382,7 @@ class Game {
 
   // Bir koltuğun görebileceği durum: yalnızca kendi taşları gider.
   view(me) {
-    const s = { phase: this.phase, me, N: this.N, T: this.T, ceza: this.ceza, rekor: this.rekor, H: this.H, HP: this.HP || [], HO: this.HO || [], log: this.log, result: this.result,
+    const s = { phase: this.phase, me, N: this.N, T: this.T, ceza: this.ceza, rekor: this.rekor, yardim: this.yardim, H: this.H, HP: this.HP || [], HO: this.HO || [], log: this.log, result: this.result,
       seats: this.seats.map((x, i) => ({ name: this.name(i), bot: !x, online: !!(x && x.online), voice: (x && x.voice) || 0, muted: !!(x && x.muted) })) };
     if (this.phase == 'lobby') return s;
     const tile = t => t && { id: t.id, c: t.c, n: t.n, w: t.w, fake: t.fake };
@@ -390,6 +390,7 @@ class Game {
       left: Math.max(0, this.deadline - Date.now()), total: this.total,
       taken: me == this.turn && !!this.taken, canUndo: me == this.turn && !!this.snapshot,
       hand: this.P[me].h.map(tile),
+      isl: this.yardim ? this.P[me].h.filter(t => !t.w && this.isler(t)).map(t => t.id) : [],
       players: this.P.map(P => ({ open: P.open, pen: P.pen, sv: P.sv, pc: P.pc, ilk: P.ilk, top: tile(P.pile.at(-1)) })),
       table: this.table.map(m => ({ type: m.type, s: m.s, ts: m.ts.map(tile) })) };
   }
