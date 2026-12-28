@@ -197,6 +197,19 @@ table{background:#00000033}td,th{border-color:#d9b45f55}
 .pairs{background:linear-gradient(var(--pirinc),var(--pirinc)) 51px 0/2px 100% no-repeat local,linear-gradient(var(--pirinc),var(--pirinc)) 103px 0/2px 100% no-repeat local,linear-gradient(var(--pirinc),var(--pirinc)) 155px 0/2px 100% no-repeat local,linear-gradient(90deg,#f6ecd212 1px,transparent 1px) 0 0/26px 100% local,linear-gradient(#f6ecd212 1px,transparent 1px) 0 34px/100% 35px local,var(--doku3) local,#0b3322}
 .chatbtn{position:relative;overflow:visible}
 .say{position:absolute;right:-7px;bottom:-9px;box-sizing:border-box;min-width:23px;height:23px;padding:0 5px;border-radius:12px;background:#e5292f;color:#fff;border:2px solid #fff3;font:700 13px/19px system-ui,sans-serif;text-align:center;box-shadow:0 2px 5px #000000aa;pointer-events:none}
+/* oyun modu: kaydırmalı düğmeler ve masadaki mod etiketleri */
+.modlar{display:flex;gap:22px;justify-content:center}
+.sw{position:relative;display:flex;align-items:center;gap:9px;cursor:pointer;font-weight:700;font-size:17px;white-space:nowrap}
+.sw input{position:absolute;opacity:0;width:1px;height:1px;margin:0}
+.sw i{position:relative;width:52px;height:28px;border-radius:14px;background:#00000088;box-shadow:inset 0 0 0 1px var(--pirinc);transition:background-color .2s}
+.sw i::after{content:'';position:absolute;left:3px;top:3px;width:22px;height:22px;border-radius:50%;background:var(--krem);box-shadow:0 2px 4px #000a;transition:transform .2s}
+.sw input:checked+i{background:#2e9e48}.sw.kirmizi input:checked+i{background:#c4302b}.sw.altin input:checked+i{background:#d9a020}
+.sw input:checked+i::after{transform:translateX(24px)}
+.sw input:focus-visible+i{outline:2px solid #fff;outline-offset:2px}
+.sw input:disabled~*{opacity:.55;cursor:default}
+.pill.mod{font-size:13px;background:#00000055;color:#cfc8b4}
+.pill.mod.ceza{background:linear-gradient(#d8423b,#9c1f1b);color:#fff}
+.pill.mod.rekor{background:linear-gradient(#ffe58a,#d9a020);color:#3f2400}
 </style></head><body><main id="s"></main>
 <div id="chat" hidden><div class="tabs" role="tablist"><button type="button" role="tab" data-tab="log" aria-selected="true">Mesajlar</button><button type="button" role="tab" data-tab="notes" aria-selected="false">Bildirimler</button></div><div id="log" aria-live="polite"></div><div id="notes" aria-live="polite" hidden></div><div class="row"><input id="say" maxlength="120" placeholder="Mesaj yaz" aria-label="Mesaj"><button id="sendb">Gönder</button></div></div>
 <script>
@@ -224,7 +237,7 @@ function snd(k,at=0){if(!ac||mute||!volume)return;
 // el açanın yanındaki mini taşlar: çiftte aynı sayıdan iki taş, seride toplamın rakamları; rekor açışta altın
 const miniTiles=(d,gold,label)=>{const n=d.length,W=(n-1)*12+24,[u,l,edge,line,ink]=gold?['#fff6c4','#efbc33','#9a6c0c','#8a5f0a','#3f2400']:['#ffffff','#ece8de','#aaa391','#8f897a','#b01e17'],id=gold?'mtg':'mtw';
   return`<svg class="mini-fan" width="${W}" height="28" viewBox="0 0 ${W} 28" role="img" aria-label="${label}${gold?' (rekor)':''}" shape-rendering="geometricPrecision" text-rendering="geometricPrecision"><defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${u}"/><stop offset="1" stop-color="${l}"/></linearGradient></defs>${d.map((x,i)=>{const k=i-(n-1)/2;return`<g transform="translate(${i*12+3} ${k*k*2}) rotate(${k*14} 9 27)"><rect x="-1.2" y="1.2" width="18" height="24" rx="3.5" fill="#000" opacity=".35"/><rect y="3" width="18" height="24" rx="3.5" fill="${edge}"/><rect x=".4" y=".6" width="17.2" height="23" rx="3.2" fill="url(#${id})" stroke="${line}" stroke-width=".8"/><text x="9" y="14" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-weight="700" font-size="${String(x).length>1?12:15}" fill="${ink}">${x}</text><circle cx="9" cy="19.3" r="2.3" fill="${gold?'#c99419':'#d3d0c8'}"/></g>`}).join('')}</svg>`};
-const openTiles=(p,mini)=>{const pair=p.open==2,gold=pair?p.ilk>=7:p.ilk>=150,d=pair?[p.ilk,p.ilk]:String(p.ilk).split(''),label=pair?p.ilk+' Çift':'Seri '+p.ilk;
+const openTiles=(p,mini)=>{const pair=p.open==2,gold=V.rekor&&(pair?p.ilk>=7:p.ilk>=150),d=pair?[p.ilk,p.ilk]:String(p.ilk).split(''),label=pair?p.ilk+' Çift':'Seri '+p.ilk;
   if(mini)return miniTiles(d,gold,label);
   return`<span class="fan${gold?' gold':''}" role="img" aria-label="${label}${gold?' (rekor)':''}" title="${label}">${d.map((x,i)=>`<b style="transform:rotate(${(i-(d.length-1)/2)*7}deg) translateY(${Math.abs(i-(d.length-1)/2)*2}px)">${x}</b>`).join('')}</span>`};
 const timeColor=f=>`hsl(${Math.round(f>.5?50+(f-.5)*2*75:f*2*50)} 85% 50%)`;
@@ -336,10 +349,15 @@ function arrange(g){const used=new Set(g.flat()),rest=V.hand.filter(t=>!used.has
 // ---- ekran ----
 const tile=(t,extra='')=>`<div class="t ${t.fake?'f':'c'+t.c}${t.w?' w" title="Okey':''}" data-id="${t.id}" ${extra}>${t.fake?'♣':t.n}</div>`;
 const at=(x,y,h,attr='')=>`<div class="a" style="left:${x}px;top:${y}px" ${attr}>${h}</div>`;
+// kaydırmalı aç/kapa düğmesi ve masadaki mod etiketleri
+const sw=(id,label,cls,on,locked)=>`<label class="sw ${cls}"><input type="checkbox" role="switch" id="${id}"${on?' checked':''}${locked?' disabled':''}><i></i><span>${label}</span></label>`;
+const modes=(ceza,rekor,locked)=>`<div class="modlar">${sw('mc','Ceza','kirmizi',ceza,locked)}${sw('mr','Rekor','altin',rekor,locked)}</div>`;
+const modPills=(ceza,rekor)=>`<div class="pill mod${ceza?' ceza':''}">${ceza?'Cezalı':'Cezasız'}</div><div class="pill mod${rekor?' rekor':''}">${rekor?'Rekorlu':'Rekorsuz'}</div>`;
+const saved=k=>store(k)==='0'?0:1; // son seçilen mod; hiç seçilmediyse açık
 function start(err=''){const code=new URLSearchParams(location.search).get('oda');
  S.innerHTML=`<div class="a ov">${fsBtn('fsb')}<h1>101 Okey</h1><label>Adın <input class="name" id="nm" maxlength="14" value="${esc(store('okeyName')||'')}"></label>`+
- (code?`<button data-a="join">${esc(code)} odasına katıl</button><button class="b" data-a="forget">Yeni oda kur</button>`:`<button data-a="solo">Tekli Oyun</button><button data-a="duo">Eşli Oyun</button><button data-a="create">Online Oyun</button><div class="bycode"><input id="kod" maxlength="8" placeholder="Oda kodu" aria-label="Oda kodu" autocomplete="off" autocapitalize="characters"><button class="b" data-a="joincode">Katıl</button></div>`)+`<p>${esc(err)}</p></div>`}
-async function enter(route,data){const name=document.getElementById('nm').value.trim();store('okeyName',name);const r=await post(route,{name,...data});if(r.error)return start(r.error);connect({code:r.code,token:r.token});return 1}
+ (code?`<button data-a="join">${esc(code)} odasına katıl</button><button class="b" data-a="forget">Yeni oda kur</button>`:`${modes(saved('okeyCeza'),saved('okeyRekor'))}<button data-a="solo">Tekli Oyun</button><button data-a="duo">Eşli Oyun</button><button data-a="create">Online Oyun</button><div class="bycode"><input id="kod" maxlength="8" placeholder="Oda kodu" aria-label="Oda kodu" autocomplete="off" autocapitalize="characters"><button class="b" data-a="joincode">Katıl</button></div>`)+`<p>${esc(err)}</p></div>`}
+async function enter(route,data){const name=document.getElementById('nm').value.trim();store('okeyName',name);const r=await post(route,{name,ceza:saved('okeyCeza'),rekor:saved('okeyRekor'),...data});if(r.error)return start(r.error);connect({code:r.code,token:r.token});return 1}
 // oda ekranı: dört sandalyeli masa; boş sandalyeye tıklayan oraya oturur (0 alt, 1 sağ, 2 üst, 3 sol: oyundaki sıra yönü)
 function seatV(i){const s=V.seats[i],me=i==V.me,team=V.T?(i%2?'B':'A'):'';
  const who=s.bot?'Boş sandalye':esc(s.name)+vMark(i),note=s.bot?'Oturmak için tıkla':me?'Sen':!s.online?'bağlantısı koptu':'oturuyor';
@@ -347,18 +365,20 @@ function seatV(i){const s=V.seats[i],me=i==V.me,team=V.T?(i%2?'B':'A'):'';
 function lobby(){const host=V.host==V.me,link=location.origin+'/?oda='+V.code;
  return`<div class="a ov lobby"><button class="b homeb" data-a="gohome">Ana Menü</button>${fsBtn('fsb')}<h2>Oda ${V.code}</h2><div class="lnk"><input readonly value="${esc(link)}" aria-label="Davet linki"><button data-a="copy">Linki kopyala</button></div><p>${esc(msg)}</p>
  <div class="hall"><div class="masa">${[0,1,2,3].map(seatV).join('')}<div class="cuha"><span>101</span>OKEY</div></div>
- <div class="side2"><label>El sayısı <input id="el" type="number" min="1" max="50" value="${V.N}" ${host?'':'disabled'}></label><label>Oyun türü <select id="es" ${host?'':'disabled'}><option value="0">Tek</option><option value="1" ${V.T?'selected':''}>Eşli</option></select></label>
+ <div class="side2"><label>El sayısı <input id="el" type="number" min="1" max="50" value="${V.N}" ${host?'':'disabled'}></label><label>Oyun türü <select id="es" ${host?'':'disabled'}><option value="0">Tek</option><option value="1" ${V.T?'selected':''}>Eşli</option></select></label>${modes(V.ceza,V.rekor,!host)}
  ${vBtn()}<button class="b" data-a="radio">📻 Radyo</button>
  ${host?'<button data-a="begin">Oyunu başlat</button>':'<p>Kurucunun oyunu başlatması bekleniyor.</p>'}<small>Boş sandalyeler botlarla doldurulur.<br>Eşli oyunda karşılıklı oturanlar takım olur.</small></div></div></div>`}
 const nm=i=>esc(V.seats[i].name);
 const vBtn=()=>`<button class="b" data-a="voice">${vLabel()}</button>`;
-// her oyuncu (eşlide takım) için Sayı / Ceza / Rekor sütunları; Toplam = sayı + ceza + rekor
-function sheet(names,hands,N,tot){const cell=(v,c)=>`<td class="${c}">${v}</td>`;
- const body=Array.from({length:Math.max(N,hands.length)},(_,k)=>{const h=hands[k];return`<tr><th class="g">${k+1}</th>${names.map((_,i)=>h?cell(h.r[i]-h.pen[i]+h.odul[i],'')+cell(h.pen[i]||'','c')+cell(h.odul[i]?-h.odul[i]:'','k g'):cell('','')+cell('','c')+cell('','k g')).join('')}</tr>`}).join('');
- return`<table class="sheet"><thead><tr><th class="g" rowspan="2">El</th>${names.map(n=>`<th class="g" colspan="3">${n}</th>`).join('')}</tr><tr>${names.map(()=>'<th>Sayı</th><th>Ceza</th><th class="g">Rekor</th>').join('')}</tr></thead><tbody>${body}</tbody><tfoot><tr><th class="g">Toplam</th>${tot.map(v=>`<td class="g" colspan="3">${v}</td>`).join('')}</tr></tfoot></table>`}
+// her oyuncu (eşlide takım) için Sayı sütunu; Ceza ve Rekor sütunları yalnızca o mod açıksa görünür
+function sheet(names,hands,N,tot,ceza,rekor){const cell=(v,c)=>`<td class="${c}">${v}</td>`,w=1+(ceza?1:0)+(rekor?1:0),
+ row=h=>names.map((_,i)=>cell(h?h.r[i]-h.pen[i]+h.odul[i]:'',w==1?'g':'')+(ceza?cell(h&&h.pen[i]||'',rekor?'c':'c g'):'')+(rekor?cell(h&&h.odul[i]?-h.odul[i]:'','k g'):'')).join('');
+ const body=Array.from({length:Math.max(N,hands.length)},(_,k)=>`<tr><th class="g">${k+1}</th>${row(hands[k])}</tr>`).join(''),
+  head=names.map(()=>`<th${w==1?' class="g"':''}>Sayı</th>${ceza?`<th${rekor?'':' class="g"'}>Ceza</th>`:''}${rekor?'<th class="g">Rekor</th>':''}`).join('');
+ return`<table class="sheet"><thead><tr><th class="g" rowspan="2">El</th>${names.map(n=>`<th class="g" colspan="${w}">${n}</th>`).join('')}</tr><tr>${head}</tr></thead><tbody>${body}</tbody><tfoot><tr><th class="g">Toplam</th>${tot.map(v=>`<td class="g" colspan="${w}">${v}</td>`).join('')}</tr></tfoot></table>`}
 function table(){const rows=V.T?[`${nm(0)} + ${nm(2)}`,`${nm(1)} + ${nm(3)}`]:[0,1,2,3].map(nm),pts=r=>V.T?[r[0]+r[2],r[1]+r[3]]:r;
  const tot=pts([0,1,2,3].map(i=>V.H.reduce((a,r)=>a+r[i],0))),hands=V.H.map((r,i)=>({r:pts(r),pen:pts(V.HP[i]||[0,0,0,0]),odul:pts(V.HO?.[i]||[0,0,0,0])}));
- return{rows,tot,html:`<div class="tb">${sheet(rows,hands,V.N,tot)}</div>`}}
+ return{rows,tot,html:`<div class="tb">${sheet(rows,hands,V.N,tot,V.ceza,V.rekor)}</div>`}}
 function ending(){const T=table(),r=V.result,done=V.phase=='over',min=Math.min(...T.tot),host=V.host==V.me;
  return`<div class="a ov"><button class="b homeb" data-a="gohome">Ana Menü</button><h2>${r.win<0?'Orta bitti':nm(r.win)+(r.kafa?' kafadan bitirdi':' eli bitirdi')}${r.okey?' (okey ile)':''}${r.cift?' (çiftten)':''}</h2>${done?`<h2 style="color:#ffd45a">Oyunun kazananı: ${T.rows.filter((_,i)=>T.tot[i]==min).join(', ')} (${min} puan)</h2>`:''}${T.html}${host?`<button data-a="${done?'tolobby':'next'}">${done?'Yeni oyun':`Sonraki el (${V.H.length+1}/${V.N})`}</button>`:'<p>Kurucu bekleniyor.</p>'}</div>`}
 const left=()=>Math.max(0,Math.ceil((V.left-(Date.now()-got))/1000));
@@ -384,8 +404,8 @@ function render(){if(!V)return;
  const board=(x,w,pair)=>`<div class="a board pairs" style="left:${x}px;width:${w}px">${V.table.map((m,i)=>(m.type=='pair')==pair?`<div class="m" data-m="${i}">${m.ts.map(t=>tile(t)).join('')}</div>`:'').join('')}</div>`;
  const sc=S.querySelector('.runs')?.scrollTop||0,tsc=S.querySelector('.tb')?.scrollTop||0;S.innerHTML=runs()+board(864,218,true)+name(0,860,428)+name(2,437,13).replace('left:437px','left:437px;transform:translateX(-50%);text-align:center')+side(3,'left:13px;')+side(1,'right:13px;')+
  pile(2,22,20)+pile(3,22,390,'id="take"')+pile(1,1096,20)+pile(0,1096,390,'id="drop"')+
- at(1096,475,'<small>Atma alanı</small>')+at(22,475,'<small>Soldan al</small>')+
- at(785,58,`<div class="pill">${V.T?'Eşli':'Tekli'}</div><div class="pill">${Math.min(V.H.length+(playing?1:0),V.N)}/${V.N} El</div><div style="margin-top:125px" title="Gösterge">${tile(V.ind)}</div><div class="t draw" data-a="draw" data-n="${V.deck}" style="margin-top:11px" title="Taş çek, ortada ${V.deck} taş" aria-label="Taş çek, ortada ${V.deck} taş"></div>`).replace('left:785px;top:58px','left:785px;top:58px;width:74px;display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center')+
+ 
+ at(785,58,`<div class="pill">${V.T?'Eşli':'Tekli'}</div><div class="pill">${Math.min(V.H.length+(playing?1:0),V.N)}/${V.N} El</div>${modPills(V.ceza,V.rekor)}<div style="margin-top:59px" title="Gösterge">${tile(V.ind)}</div><div class="t draw" data-a="draw" data-n="${V.deck}" style="margin-top:11px" title="Taş çek, ortada ${V.deck} taş" aria-label="Taş çek, ortada ${V.deck} taş"></div>`).replace('left:785px;top:58px','left:785px;top:58px;width:74px;display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center')+
  timeBar()+at(774,450,`<div class="bubs"><div class="bub ${sum>=101?'ok':''}" title="Per toplamı">${sum}</div><div class="bub" title="Çift sayısı">${pc} çift</div></div>`)+
  at(18,504,'<button class="b big" data-a="psort"><span class="ic"><i>5</i><i>5</i></span><span>ÇİFT<br>DİZ</span></button>')+at(1062,504,'<button class="b big" data-a="sort"><span class="ic"><i>1</i><i>2</i><i>3</i></span><span>SERİ<br>DİZ</span></button>')+
  (V.taken?at(22,349,'<button class="b" data-a="back" style="width:62px;height:36px;padding:0;font-size:13px;line-height:15px">Geri<br>bırak</button>'):'')+
@@ -415,7 +435,9 @@ const acts={
  scores:()=>{showT=!showT;chat.hidden=true;render()},
  chat:()=>{chat.hidden=!chat.hidden;U=0;render();if(!chat.hidden){showTab(tab);if(tab=='log')box.focus()}}};
 S.onclick=e=>{const a=e.target.closest('[data-a]');if(!a)return;if(a.dataset.a=='draw'&&Date.now()-noDraw<150)return;acts[a.dataset.a]?.(a)};
-S.onchange=e=>{if(e.target.id=='el'||e.target.id=='es'){const N=S.querySelector('#el').value,T=+S.querySelector('#es').value;e.target.blur();act('settings',{N,T})}};
+S.onchange=e=>{const id=e.target.id;if(!['el','es','mc','mr'].includes(id))return;
+ if(id=='mc'||id=='mr')store(id=='mc'?'okeyCeza':'okeyRekor',e.target.checked?'1':'0');
+ if(V?.phase!='lobby')return;const q=x=>S.querySelector(x),N=q('#el').value,T=+q('#es').value,ceza=+q('#mc').checked,rekor=+q('#mr').checked;e.target.blur();act('settings',{N,T,ceza,rekor})};
 function send(){const v=box.value.trim();if(!v)return;box.value='';act('chat',{text:v})}
 document.getElementById('sendb').onclick=send;box.onkeydown=e=>{if(e.key=='Enter'&&!e.isComposing)send()};
 S.onpointerdown=e=>{const el=e.target.closest('[data-h],#take .t,[data-a=draw]');if(!el||!V||V.phase!='play')return;e.preventDefault();drag={el,at:Date.now(),draw:el.dataset.a=='draw',x:e.clientX,y:e.clientY,own:!!el.dataset.h,id:+el.dataset.id}};
