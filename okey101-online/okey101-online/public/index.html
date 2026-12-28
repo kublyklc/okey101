@@ -221,6 +221,7 @@ body{position:fixed;margin:0;height:auto;top:env(safe-area-inset-top,0px);right:
 .t.isl::after{content:"★";background:radial-gradient(circle at 50% 35%,#ff6258,#b80f0c);color:#fff;font:13px/18px sans-serif;text-align:center;box-shadow:0 0 0 1px #8c0b09,0 0 5px #e5231caa}
 .sw.yesil input:checked+i{background:#62cf5a}
 .pill.mod.yardim{background:linear-gradient(#c9f7b4,#85dc6c);color:#123d10}
+#rack .t{-webkit-touch-callout:none;-webkit-user-select:none}
 </style></head><body><main id="s"></main>
 <div id="chat" hidden><div class="tabs" role="tablist"><button type="button" role="tab" data-tab="log" aria-selected="true">Mesajlar</button><button type="button" role="tab" data-tab="notes" aria-selected="false">Bildirimler</button></div><div id="log" aria-live="polite"></div><div id="notes" aria-live="polite" hidden></div><div class="row"><input id="say" maxlength="120" placeholder="Mesaj yaz" aria-label="Mesaj"><button id="sendb">Gönder</button></div></div>
 <script>
@@ -301,7 +302,7 @@ function apply(n){
  if(msg.startsWith('Bağlantı'))msg='';
  if(V&&V.turn!==n.turn)msg='';
  V=n;got=Date.now();
- if(n.phase!=prevPhase){if(n.phase=='play'){slots=Array(32).fill(null);msg=''}if(n.phase=='handEnd'||n.phase=='over'){showT=0;chat.hidden=true}prevPhase=n.phase}
+ if(n.phase!=prevPhase){if(n.phase=='play'){kapali.clear();slots=Array(32).fill(null);msg=''}if(n.phase=='handEnd'||n.phase=='over'){showT=0;chat.hidden=true}prevPhase=n.phase}
  if(n.hand)syncRack();
  drawLog();render();voiceSync();radioSync()}
 function syncRack(){const have=new Map(V.hand.map(t=>[t.id,t])),holes=[];
@@ -434,8 +435,8 @@ function render(){if(!V)return;
  timeBar()+at(774,450,`<div class="bubs"><div class="bub ${sum>=101?'ok':''}" title="Per toplamı">${sum}</div><div class="bub" title="Çift sayısı">${pc} çift</div></div>`)+
  (V.yardim?at(34,496,'<button class="b big" data-a="psort"><span class="ic"><i>5</i><i>5</i></span><span>ÇİFT<br>DİZ</span></button>')+at(1046,496,'<button class="b big" data-a="sort"><span class="ic"><i>1</i><i>2</i><i>3</i></span><span>SERİ<br>DİZ</span></button>'):'')+
  (V.taken?at(22,349,'<button class="b" data-a="back" style="width:62px;height:36px;padding:0;font-size:13px;line-height:15px">Geri<br>bırak</button>'):'')+
- at(166,434,`<button data-a="open">Seri aç</button> <button data-a="pair">Çift aç</button> <button data-a="work">Taşları işle</button> <button class="b" data-a="undo" ${V.canUndo?'':'disabled'}>Geri topla</button>`)+
- `<div id="rack" class="a">${slots.map((id,i)=>`<div class="sl" data-s="${i}">${id!==null&&tileById(id)?mark(id,tile(tileById(id),'data-h="1"')):''}</div>`).join('')}</div>`+
+ at(166,434,`<button data-a="open">Seri aç</button> <button data-a="pair">Çift aç</button> ${V.yardim?'<button data-a="work">Taşları işle</button> ':''}<button class="b" data-a="undo" ${V.canUndo?'':'disabled'}>Geri topla</button>`)+
+ `<div id="rack" class="a">${slots.map((id,i)=>`<div class="sl" data-s="${i}">${id!==null&&tileById(id)?okeyYuzu(id,mark(id,tile(tileById(id),'data-h="1"')),V.yardim):''}</div>`).join('')}</div>`+
  '<div class="a top">'+vBtn()+'<button class="b" data-a="radio">📻 Radyo</button>'+`<button class="b chatbtn" data-a="chat" aria-label="Sohbet${U?`, ${U} yeni mesaj`:''}">Sohbet${U?`<span class="say">${U>99?'99+':U}</span>`:''}</button>`+'<button class="b" data-a="menu">Menü</button>'+'</div>'+
  (showT?`<div class="a ov"><h2>Skor tablosu (${V.H.length}/${V.N} el tamamlandı)</h2>${table().html}<button data-a="scores">Oyuna dön</button></div>`:V.phase!='play'?ending():'');const r=S.querySelector('.runs');if(r)r.scrollTop=sc;const tb=S.querySelector('.sb');if(tb)tb.scrollTop=tsc}
 setInterval(()=>{if(!V||V.phase!='play')return;const l=left();paint();if(V.turn==V.me&&l&&l<=10&&l!=lt){lt=l;snd('tick')}},250);
@@ -465,7 +466,14 @@ S.onchange=e=>{const id=e.target.id;if(!['el','es','mc','mr','my'].includes(id))
  if(V?.phase!='lobby')return;const q=x=>S.querySelector(x),N=q('#el').value,T=+q('#es').value,ceza=+q('#mc').checked,rekor=+q('#mr').checked,yardim=+q('#my').checked;e.target.blur();act('settings',{N,T,ceza,rekor,yardim})};
 function send(){const v=box.value.trim();if(!v)return;box.value='';act('chat',{text:v})}
 document.getElementById('sendb').onclick=send;box.onkeydown=e=>{if(e.key=='Enter'&&!e.isComposing)send()};
-S.onpointerdown=e=>{const el=e.target.closest('[data-h],#take .t,[data-a=draw]');if(!el||!V||V.phase!='play')return;e.preventDefault();drag={el,at:Date.now(),draw:el.dataset.a=='draw',x:e.clientX,y:e.clientY,own:!!el.dataset.h,id:+el.dataset.id}};
+// yardımsız modda okey açık durur; basılı tutulunca dönerek kapanır, yine basılı tutulunca açılır
+const kapali=new Set();let uzun;
+const okeyYuzu=(id,html,yardim)=>yardim||kapali.has(id)?html:html.replace(' w" title="Okey','');
+function okeyCevir(id){const q=()=>S.querySelector(`#rack .t[data-id="${id}"]`),don=(a,b,fill)=>q()?.animate?.([{transform:`perspective(300px) rotateY(${a}deg)`},{transform:`perspective(300px) rotateY(${b}deg)`}],{duration:140,fill});
+ don(0,90,'forwards');setTimeout(()=>{kapali.has(id)?kapali.delete(id):kapali.add(id);render();don(-90,0,'none')},140)}
+S.oncontextmenu=e=>{if(e.target.closest('#rack'))e.preventDefault()};
+S.onpointerdown=e=>{const el=e.target.closest('[data-h],#take .t,[data-a=draw]');if(!el||!V||V.phase!='play')return;e.preventDefault();drag={el,at:Date.now(),draw:el.dataset.a=='draw',x:e.clientX,y:e.clientY,own:!!el.dataset.h,id:+el.dataset.id};
+ clearTimeout(uzun);const d=drag;if(!V.yardim&&d.own&&tileById(d.id)?.w)uzun=setTimeout(()=>{if(drag===d&&!d.g){drag=null;last={};okeyCevir(d.id)}},450)};
 onpointermove=e=>{if(!drag)return;if(!drag.g){if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<6)return;drag.g=drag.el.cloneNode(true);drag.g.classList.add('ghost');if(drag.own)document.body.classList.add('drag');if(drag.draw){drag.g.className='t w ghost';drag.g.textContent='';drag.g.removeAttribute('data-a')}else drag.el.style.opacity=0;document.body.append(drag.g)}
  drag.g.style.transform=`translate3d(${e.clientX-24*K}px,${e.clientY-33*K}px,0) scale(${K})`};
 onpointercancel=()=>{document.body.classList.remove('drag');if(drag){drag.g?.remove();drag=null;render()}};
