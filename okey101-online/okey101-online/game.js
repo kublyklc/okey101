@@ -44,7 +44,7 @@ class Game {
   constructor(onChange, onFx) {
     this.onChange = onChange; this.fx = onFx;
     this.seats = [null, null, null, null]; // {name, token, online}
-    this.phase = 'lobby'; this.N = 15; this.T = 0; this.H = []; this.log = []; this.seq = 0; this.timer = null;
+    this.phase = 'lobby'; this.N = 15; this.T = 0; this.ceza = 1; this.rekor = 1; this.H = []; this.log = []; this.seq = 0; this.timer = null;
   }
   name(i) { return this.seats[i] ? this.seats[i].name : BOTS[i] + ' (bot)'; }
   auto(i) { return !this.seats[i] || !this.seats[i].online; }
@@ -155,7 +155,7 @@ class Game {
     const Q = this.P[p];
     // isim yanında gösterilen değer: açış turundaki toplam, sonraki turlarda sabit
     if (list.length && Q.at == this.tno) Q.ilk = (Q.open ? Q.open == 2 : pair) ? Q.pc : Q.sv;
-    if (Q.at == this.tno) Q.odul = Q.sv >= 150 || Q.pc >= 7 ? 101 : 0;
+    if (Q.at == this.tno) Q.odul = this.rekor && (Q.sv >= 150 || Q.pc >= 7) ? 101 : 0;
   }
   work(p, t, m, want) {
     const P = this.P[p], j = this.swapIdx(m, t);
@@ -165,7 +165,7 @@ class Game {
       const ok = m.ts[j]; m.ts[j] = t; t.by = p; ok.got = p; P.h[P.h.indexOf(t)] = ok;
       if (this.taken == t) this.taken = null;
       this.fx('tak');
-      if (ok.by != p && !(this.T && ok.by == (p + 2) % 4)) { this.P[ok.by].pen += 101; this.say(`${this.name(ok.by)} +101 ceza: masadaki okeyi ${this.name(p)} ${tn(t)} taşıyla aldı.`, 'fine'); }
+      if (this.ceza && ok.by != p && !(this.T && ok.by == (p + 2) % 4)) { this.P[ok.by].pen += 101; this.say(`${this.name(ok.by)} +101 ceza: masadaki okeyi ${this.name(p)} ${tn(t)} taşıyla aldı.`, 'fine'); }
       return 1;
     }
     const side = this.sideFor(m, t, want);
@@ -181,6 +181,7 @@ class Game {
     const t = this.tk, P = this.P[p];
     if (!t || P.h.includes(t)) return;
     this.tk = null;
+    if (!this.ceza) return;
     const from = (p + 3) % 4, v = t.n * (P.open == 2 ? 20 : 10);
     this.P[from].pen += v;
     this.say(`${this.name(from)} +${v} ceza: attığı ${tn(t)} taşını ${this.name(p)} alıp kullandı (${P.open == 2 ? 'çift açtığı için 20' : '10'} katı).`, 'fine');
@@ -280,7 +281,7 @@ class Game {
     this.snapshot = null; this.tk = null; this.first = 0; this.fx('tak');
     this.remove(p, [t]); this.P[p].pile.push(t);
     if (!this.P[p].h.length) return void this.end(p, t.w);
-    if (t.w || this.isler(t)) {
+    if (this.ceza && (t.w || this.isler(t))) {
       this.P[p].pen += 101;
       const why = t.w ? 'okey atıldı.' : `işlek taş atıldı (${tn(t)} ` + (this.table.some(m => this.fits(m, t)) ? 'masaya işlenebiliyordu).' : 'masadaki okeyi alabiliyordu).');
       this.say(`${this.name(p)} +101 ceza: ${why}`, 'fine');
@@ -366,7 +367,7 @@ class Game {
     const mate = i => this.T && win >= 0 && i == (win + 2) % 4;
     // masadan alınan okey açılmadan rakip biterse taş puanına ek 101 ceza (okeyle/çiftten bitişte katlanır)
     const got = (t, i) => t.w && t.got === i;
-    const cz = this.P.map((P, i) => win >= 0 && i != win && !mate(i) ? 101 * x * P.h.filter(t => got(t, i)).length : 0);
+    const cz = this.P.map((P, i) => this.ceza && win >= 0 && i != win && !mate(i) ? 101 * x * P.h.filter(t => got(t, i)).length : 0);
     this.P.forEach((P, i) => P.pen += cz[i]);
     const sc = this.P.map((P, i) => (mate(i) ? 0 : kafa ? (i == win ? -K4 : K4) : i == win ? -101 * x
       : x * (!P.open ? 202 : P.h.reduce((a, t) => a + (t.w && !got(t, i) ? 101 : t.n), 0) * (P.open == 2 ? 2 : 1))) + P.pen - P.odul);
@@ -381,7 +382,7 @@ class Game {
 
   // Bir koltuğun görebileceği durum: yalnızca kendi taşları gider.
   view(me) {
-    const s = { phase: this.phase, me, N: this.N, T: this.T, H: this.H, HP: this.HP || [], HO: this.HO || [], log: this.log, result: this.result,
+    const s = { phase: this.phase, me, N: this.N, T: this.T, ceza: this.ceza, rekor: this.rekor, H: this.H, HP: this.HP || [], HO: this.HO || [], log: this.log, result: this.result,
       seats: this.seats.map((x, i) => ({ name: this.name(i), bot: !x, online: !!(x && x.online), voice: (x && x.voice) || 0, muted: !!(x && x.muted) })) };
     if (this.phase == 'lobby') return s;
     const tile = t => t && { id: t.id, c: t.c, n: t.n, w: t.w, fake: t.fake };
