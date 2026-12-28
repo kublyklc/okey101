@@ -510,6 +510,11 @@ mbox.onclick=e=>{const m=e.target.closest('[data-m]')?.dataset.m;if(!m)return;
 mbox.oninput=e=>{const el=e.target;if('v'in el.dataset){const name=V.seats[+el.dataset.v].name,v=+el.value;el.nextElementSibling.textContent=v;vols[name]=v;store('okeyVoiceVol',JSON.stringify(vols));return voiceVols()}
  if(el.id!='vol')return;volume=+e.target.value;mbox.querySelector('#volv').textContent=volume;try{localStorage.setItem('okeyVol',volume)}catch(e){}};
 mbox.onchange=e=>{if(e.target.id=='vol')snd('tak')};
+// açık pencereler (menü, sohbet, radyo) başka bir yere dokununca kapanır
+addEventListener('pointerdown',e=>{for(const id of ['mbox','chat','radio']){const w=document.getElementById(id);
+ if(w&&!w.hidden&&!w.contains(e.target)&&!e.target.closest?.(`[data-a="${id=='mbox'?'menu':id}"]`))w.hidden=true}},true);
+// skor tablosu da tablonun dışına dokununca kapanır
+addEventListener('click',e=>{if(showT&&e.target.classList?.contains('ov')&&e.target.id!='menu'){showT=0;render()}});
 acts.menu=()=>{mbox.hidden=!mbox.hidden;mview='main';sure=0;chat.hidden=true;drawMenu()};
 for(const k of ['chat','scores']){const f=acts[k];acts[k]=()=>{mbox.hidden=true;f()}}
 async function goHome(){const a=auth;voiceStop(1);radioStop();rbox.hidden=true;await act('leave');es?.close();es=null;V=null;auth=null;store('okey:'+a.code,null);
