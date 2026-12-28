@@ -310,14 +310,30 @@ class Game {
     this.discard(p, c[Math.random() * c.length | 0]);
   }
 
+  // botlar 101'i bulur bulmaz açmaz: rekor, kafadan ya da yüksek taş cezası için bekler; rakip açınca ya da taş azalınca açar
+  acar(p, v, cift, kalan) {
+    const P = this.P[p];
+    if (this.P.some((x, i) => i != p && x.open && !(this.T && i == (p + 2) % 4))) return true;
+    if (kalan <= 1 || this.rekor && v >= (cift ? 7 : 150)) return true;
+    if (P.sabir == null) P.sabir = 8 + (Math.random() * 9 | 0); // kimi bot sabırlı, kimi aceleci
+    return this.deck.length <= (this.rekor && v >= (cift ? 6 : 120) ? 6 : P.sabir);
+  }
   canUse(p, top) {
     const P = this.P[p];
     if (top.w) return 0;
-    if (P.open) return P.h.length > 1 && (this.isler(top) || this.table.some(m => m.type == 'pair') && P.h.some(t => !t.w && t.c == top.c && t.n == top.n)) ? 1 : 0;
+    if (P.open) {
+      if (P.h.length < 2) return 0;
+      if (this.isler(top) || this.table.some(m => m.type == 'pair') && P.h.some(t => !t.w && t.c == top.c && t.n == top.n)) return 1;
+      if (P.open != 1) return 0;
+      const f = bestMelds([...P.h, top]).g.flat(); // yeni per kurup atana ceza yazdırır
+      return f.includes(top) && f.length <= P.h.length ? 1 : 0;
+    }
+    const yazdirir = this.ceza && top.n >= 8;
     const h = [...P.h, top], b = bestMelds(h), f = b.g.flat();
-    if (b.v >= 101 && f.includes(top) && f.length < h.length) return 1;
+    if (b.v >= 101 && f.includes(top) && f.length < h.length && (yazdirir || this.acar(p, b.v, false, h.length - f.length))) return 1;
     const pr = this.pairsOf(h);
-    return pr.length >= 5 && pr.length * 2 < h.length && pr.flat().includes(top) ? 2 : 0;
+    return pr.length >= 5 && pr.length * 2 < h.length && pr.flat().includes(top)
+      && (yazdirir || this.acar(p, pr.length, true, h.length - pr.length * 2)) ? 2 : 0;
   }
   bot() {
     const p = this.turn, P = this.P[p], prev = this.P[(p + 3) % 4].pile, top = prev.at(-1);
@@ -330,11 +346,11 @@ class Game {
     this.drawn = 1;
     this.sizes = this.table.map(m => m.ts.length); this.botting = true;
     const b = bestMelds(P.h), pr = this.pairsOf(P.h);
-    if (P.open != 2 && want != 2 && (P.open || b.v >= 101)) {
+    if (P.open != 2 && want != 2 && (P.open || b.v >= 101 && (P.h.includes(this.tk) || this.acar(p, b.v, false, P.h.length - b.g.flat().length)))) {
       while (b.g.length && b.g.flat().length >= P.h.length) b.g.pop();
       if (b.g.length) { this.lay(p, b.g); if (!P.open) this.say(`${this.name(p)} seri açtı (${P.sv}).`); P.open = 1; }
     }
-    if (P.open != 1 && (P.open || pr.length >= 5)) {
+    if (P.open != 1 && (P.open || pr.length >= 5 && (want == 2 || this.acar(p, pr.length, true, P.h.length - pr.length * 2)))) {
       while (pr.length && pr.length * 2 >= P.h.length) pr.pop();
       if (pr.length) { this.lay(p, pr, true); if (!P.open) this.say(`${this.name(p)} çift açtı (${pr.length} çift).`); P.open = 2; }
     }
