@@ -604,7 +604,7 @@ const flying=new Set(),seenPile=new Set();let released=null,pressed=null;
 addEventListener('pointerdown',e=>pressed=[e.clientX,e.clientY],true);
 addEventListener('pointerup',e=>released=pressed&&Math.hypot(e.clientX-pressed[0],e.clientY-pressed[1])>6?{x:e.clientX,y:e.clientY,at:Date.now()}:null,true);
 function frame(){const tiles=q=>new Map([...S.querySelectorAll(q)].map(e=>[e.dataset.id,e.getBoundingClientRect()]));
- const piles=[...S.querySelectorAll('.d')].map(e=>({id:e.querySelector('.t')?.dataset.id,r:e.getBoundingClientRect()}));
+ const piles=[...S.querySelectorAll('.d')].map(e=>({id:e.querySelector('.t')?.dataset.id,el:e.querySelector('.t'),r:e.getBoundingClientRect()}));
  const d=S.querySelector('.t.draw');return{rack:tiles('#rack .t[data-id]'),board:tiles('[data-m] .t[data-id]'),piles,turn:(V?(V.turn-V.me+4)%4:0),deck:d?+d.dataset.n:0,dr:d?.getBoundingClientRect()}}
 function fly(el,from,delay=0,unseen=false){const id=el.dataset.id,to=el.getBoundingClientRect(),c=el.cloneNode(true);
  c.removeAttribute('data-id');c.removeAttribute('data-h');c.classList.add('fly');c.style.width='48px';c.style.height='66px';
@@ -615,16 +615,25 @@ function fly(el,from,delay=0,unseen=false){const id=el.dataset.id,to=el.getBound
  const at=(r,k=1)=>`translate(${r.left}px,${r.top}px) scale(${r.width/48*k})`,done=()=>{c.remove();flying.delete(id);S.querySelectorAll(`.t[data-id="${id}"]`).forEach(e=>e.style.visibility='')};
  c.animate([{transform:at(from,1.1)},{transform:at(to)}],{duration:300,delay,easing:'cubic-bezier(.2,.7,.3,1)',fill:'both'}).finished.then(done,done)}
 // hold: animasyonu süren oyuncu; bitene kadar sıra onda görünür, sonraki oyuncu bekler
-let busy=0,hold=null,lastTurn=0;
+let busy=0,hold=null,lastTurn=0;const alinan=new Set();
 const holding=()=>!!hold&&Date.now()<hold.until,waiting=()=>holding()&&hold.p!=0;
 function animateMoves(a){const b=frame();
  flying.forEach(id=>S.querySelectorAll(`.t[data-id="${id}"]`).forEach(e=>e.style.visibility='hidden'));
  const fresh=[...b.rack.keys()].filter(id=>!a.rack.has(id)),dealt=!a.rack.size||fresh.length>2&&!fresh.some(id=>a.board.has(id));
  const prevTurn=lastTurn;lastTurn=(V?(V.turn-V.me+4)%4:0);
- if(dealt){busy=0;hold=null;seenPile.clear();b.piles.forEach(p=>p.id&&seenPile.add(p.id));return}
+ if(dealt){busy=0;hold=null;seenPile.clear();alinan.clear();b.piles.forEach(p=>p.id&&seenPile.add(p.id));return}
  if(S.querySelector('.ov'))return;
  for(const id of fresh){const left=a.piles[1],from=left?.id===id?left.r:a.board.get(id)||(b.deck<a.deck?a.dr:null),el=S.querySelector(`#rack .t[data-id="${id}"]`);if(from&&el)fly(el,from)}
  const s=S.getBoundingClientRect(),side=[[566,500],[1130,215],[566,0],[0,215]],seat=i=>({left:s.left+side[i][0]*K,top:s.top+side[i][1]*K,width:48*K});
+ // rakip taş çekince desteden ters bir taş, yandan alınca o taş isminin olduğu yere gider; açma ve atma bunu bekler
+ if(prevTurn){const onceki=[2,3,1,0].indexOf((prevTurn+3)%4),eski=a.piles[onceki],yeni=b.piles[onceki];let c,from;
+  if(b.deck<a.deck&&a.dr){c=document.createElement('div');c.className='t w';from=a.dr}
+  else if(b.deck==a.deck&&eski?.id&&eski.id!==yeni?.id&&!alinan.has(yeni?.id)){c=eski.el.cloneNode(true);c?.removeAttribute('data-id');from=eski.r;alinan.add(eski.id)}
+  if(c){c.classList.add('fly','cek');c.style.cssText='width:48px;height:66px';document.body.append(c);
+   const yol=(r,k)=>`translate(${r.left}px,${r.top}px) scale(${k*K})`,hedef=seat(prevTurn),bas=Math.max(0,busy-Date.now());
+   if(bas)c.style.visibility='hidden',setTimeout(()=>c.style.visibility='',bas);
+   c.animate([{transform:yol(from,1),opacity:1},{transform:yol(hedef,1),opacity:1,offset:.82},{transform:yol(hedef,.7),opacity:0}],{duration:520,delay:bas,easing:'ease-in-out',fill:'both'}).finished.then(()=>c.remove(),()=>c.remove());
+   busy=Date.now()+bas+440}}
  // yere açılan taşlar per per (çiftte çift çift) sırayla iner
  let step=0;const wait=Math.max(0,busy-Date.now());released=b.board.size>a.board.size+1?null:released;
  for(const m of S.querySelectorAll('[data-m]')){const els=[...m.querySelectorAll('.t[data-id]')].filter(e=>!a.board.has(e.dataset.id)&&!flying.has(e.dataset.id));if(!els.length)continue;
