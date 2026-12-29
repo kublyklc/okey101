@@ -238,19 +238,16 @@ class Game {
     this.P[(p + 3) % 4].pile.push(t); this.drawn = 0;
   }
   // katlamalı: açmak için önceki en yüksek açışı geçmek gerekir
-  esik(cift) {
+  esik(cift, haric) {
     const t = cift ? 5 : 101;
-    return this.katli ? Math.max(t, ...this.P.filter(P => P.open == (cift ? 2 : 1)).map(P => P.ilk + 1)) : t;
+    return this.katli ? Math.max(t, ...this.P.filter((P, i) => i !== haric && P.open == (cift ? 2 : 1)).map(P => P.ilk + 1)) : t;
   }
-  // eşiğin altında açmaya kalkan ceza yer, taşlar ıstakada kalır (turda bir kez yazılır)
-  yetmedi(p, v, cift) {
-    const P = this.P[p], e = this.esik(cift), b = cift ? ' çift' : '';
-    let c = '';
-    if (this.ceza && P.hata !== this.tno) {
-      P.hata = this.tno; P.pen += 101; c = ' +101 ceza.';
-      this.say(`${this.name(p)} +101 ceza: ${v}${b} ile açmaya kalktı, en az ${e}${b} gerekiyordu.`, 'fine');
-    }
-    return `Yetmiyor: en az ${e}${b} gerekli. Taşların geri toplandı.${c}`;
+  // katlamalıda bu turda eşiğin altında açılmışsa taş atılamaz; geri toplanmalı
+  eksik(p) {
+    const P = this.P[p];
+    if (!this.katli || !P.open || P.at !== this.tno) return 0;
+    const cift = P.open == 2, e = this.esik(cift, p), b = cift ? ' çift' : '';
+    return P.ilk < e ? `en az ${e}${b} gerekli, sen ${P.ilk}${b} açtın` : 0;
   }
   open(p, groups, pair) {
     const P = this.P[p];
@@ -262,15 +259,15 @@ class Game {
     if (pair) {
       if (P.open == 1) return this.pairWork(p, groups);
       if (!P.open && g.length < 5) return 'Çift açmak için en az 5 çift gerekli.';
-      if (!P.open && g.length < this.esik(true)) return this.yetmedi(p, g.length, true);
     } else {
       if (P.open == 2) return 'Çift açtın, yeni seri açamazsın.';
       if (!P.open && v < 101) return `Toplam ${v}. Açmak için 101 gerekli.`;
-      if (!P.open && v < this.esik(false)) return this.yetmedi(p, v, false);
     }
     this.lay(p, g, pair);
     this.say(pair ? `${this.name(p)} ${g.length} çift açtı.` : `${this.name(p)} seri açtı (${v}).`);
     P.open = P.open || (pair ? 2 : 1);
+    const x = this.eksik(p);
+    if (x) { P.hata = this.tno; return `Yetmiyor: ${x}. Geri topla ile taşlarını topla.`; }
   }
   pairWork(p, groups) {
     const P = this.P[p];
@@ -295,6 +292,11 @@ class Game {
   discard(p, t) {
     if (!this.drawn) return 'Atmadan önce taş çekmelisin.';
     if (this.taken) return 'Yerden aldığın taşı kullan ya da geri bırak.';
+    const x = this.eksik(p);
+    if (x) return `Taş atamazsın: ${x}. Geri topla ile taşlarını topla.`;
+    const P = this.P[p];
+    if (this.ceza && P.hata === this.tno && !P.open) { P.pen += 101; this.say(`${this.name(p)} +101 ceza: gereken sayıya ulaşmadan açtı.`, 'fine'); }
+    P.hata = -1;
     this.snapshot = null; this.tk = null; this.first = 0; this.fx('tak');
     this.remove(p, [t]); this.P[p].pile.push(t);
     if (!this.P[p].h.length) return void this.end(p, t.w);
@@ -315,6 +317,7 @@ class Game {
 
   timeUp() {
     const p = this.turn;
+    if (this.eksik(p)) this.undo();
     if (this.taken) this.giveBack(p);
     if (!this.drawn) this.draw(p);
     if (this.phase != 'play') return;
