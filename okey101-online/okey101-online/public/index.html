@@ -229,7 +229,9 @@ body{position:fixed;margin:0;height:auto;top:env(safe-area-inset-top,0px);right:
 .grupg{position:fixed;left:0;top:0;display:flex;gap:1px;z-index:9;pointer-events:none;transform-origin:0 0;filter:drop-shadow(0 8px 6px #00000077)}.grupg[hidden]{display:none}.grupg .t{width:51px;margin:0}.grupg .tut{opacity:1}
 .sw.mavi input:checked+i{background:#3b8fd8}
 .pill.mod.katli{background:linear-gradient(#63b1ee,#2a6cb0);color:#fff}
-.bub.esik{width:62px;padding-left:0;padding-right:0;text-align:center;white-space:nowrap;border-color:#63b1ee}
+.bub.esik{box-sizing:border-box;min-width:0;width:30px;height:22px;padding:0;border-radius:7px;font-size:13px;line-height:20px;border-color:#63b1ee}
+.bub.esik::after{left:100%;top:50%;margin:-5px 0 0;border:5px solid transparent;border-left:6px solid #63b1ee;border-right:0}
+.bub.esik.sol::after{left:auto;right:100%;border-left:0;border-right:6px solid #63b1ee}
 .lmod .modlar{display:grid;grid-template-columns:auto auto;justify-content:center;justify-items:start;gap:8px 18px}
 </style></head><body><main id="s"></main>
 <div id="chat" hidden><div class="tabs" role="tablist"><button type="button" role="tab" data-tab="log" aria-selected="true">Mesajlar</button><button type="button" role="tab" data-tab="notes" aria-selected="false">Bildirimler</button></div><div id="log" aria-live="polite"></div><div id="notes" aria-live="polite" hidden></div><div class="row"><input id="say" maxlength="120" placeholder="Mesaj yaz" aria-label="Mesaj"><button id="sendb">Gönder</button></div></div>
@@ -261,7 +263,7 @@ const miniTiles=(d,gold,label)=>{const n=d.length,W=(n-1)*12+24,[u,l,edge,line,i
   return`<svg class="mini-fan" width="${W}" height="28" viewBox="0 0 ${W} 28" role="img" aria-label="${label}${gold?' (rekor)':''}" shape-rendering="geometricPrecision" text-rendering="geometricPrecision"><defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${u}"/><stop offset="1" stop-color="${l}"/></linearGradient></defs>${d.map((x,i)=>{const k=i-(n-1)/2;return`<g transform="translate(${i*12+3} ${k*k*2}) rotate(${k*14} 9 27)"><rect x="-1.2" y="1.2" width="18" height="24" rx="3.5" fill="#000" opacity=".35"/><rect y="3" width="18" height="24" rx="3.5" fill="${edge}"/><rect x=".4" y=".6" width="17.2" height="23" rx="3.2" fill="url(#${id})" stroke="${line}" stroke-width=".8"/><text x="9" y="14" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-weight="700" font-size="${String(x).length>1?12:15}" fill="${ink}">${x}</text><circle cx="9" cy="19.3" r="2.3" fill="${gold?'#c99419':'#d3d0c8'}"/></g>`}).join('')}</svg>`};
 // katlamalı: açmak için önceki en yüksek açışı geçmek gerekir
 const esik=cift=>{const t=cift?5:101;return V.katli?Math.max(t,...V.players.filter(P=>P.open==(cift?2:1)).map(P=>P.ilk+1)):t};
-const esikBalonlari=()=>V.katli?at(20,101,`<div class="bub esik" title="Seri açmak için en az">${esik(0)}</div>`)+at(1092,101,`<div class="bub esik" title="Çift açmak için en az">${esik(1)} çift</div>`):'';
+const esikBalonlari=()=>V.katli?at(50,118,`<div class="bub esik" title="Seri açmak için en az">${esik(0)}</div>`)+at(1098,118,`<div class="bub esik sol" title="Çift açmak için en az">${esik(1)}</div>`):'';
 const openTiles=(p,mini)=>{const pair=p.open==2,gold=V.rekor&&(pair?p.ilk>=7:p.ilk>=150),d=pair?[p.ilk,p.ilk]:String(p.ilk).split(''),label=pair?p.ilk+' Çift':'Seri '+p.ilk;
   if(mini)return miniTiles(d,gold,label);
   return`<span class="fan${gold?' gold':''}" role="img" aria-label="${label}${gold?' (rekor)':''}" title="${label}">${d.map((x,i)=>`<b style="transform:rotate(${(i-(d.length-1)/2)*7}deg) translateY(${Math.abs(i-(d.length-1)/2)*2}px)">${x}</b>`).join('')}</span>`};
