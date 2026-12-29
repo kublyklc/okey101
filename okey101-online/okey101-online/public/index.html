@@ -234,6 +234,7 @@ body{position:fixed;margin:0;height:auto;top:env(safe-area-inset-top,0px);right:
 .bub.esik.sol::after{left:auto;right:100%;border-left:0;border-right:6px solid #63b1ee}
 
 .modlar{display:grid;grid-template-columns:auto auto;justify-content:center;justify-items:start;gap:8px 18px}
+#notes p.iptal{text-decoration:line-through;opacity:.55}#notes p.iptal::after{content:"İPTAL";display:inline-block;margin-left:6px;color:#8ef07f;font-size:11px}
 </style></head><body><main id="s"></main>
 <div id="chat" hidden><div class="tabs" role="tablist"><button type="button" role="tab" data-tab="log" aria-selected="true">Mesajlar</button><button type="button" role="tab" data-tab="notes" aria-selected="false">Bildirimler</button></div><div id="log" aria-live="polite"></div><div id="notes" aria-live="polite" hidden></div><div class="row"><input id="say" maxlength="120" placeholder="Mesaj yaz" aria-label="Mesaj"><button id="sendb">Gönder</button></div></div>
 <script>
@@ -332,13 +333,14 @@ const noteClass=(t,fine)=>fine?'fine':/rekor/.test(t)?'rekor':/çift (açtı|iş
 const tabBtn=id=>chat.querySelector(`[data-tab="${id}"]`),pane=id=>chat.querySelector('#'+id);
 function put(id,p){const l=pane(id);l.append(p);l.scrollTop=l.scrollHeight;if(chat.hidden||tab!=id)tabBtn(id).classList.add('new')}
 function msgLine(seat,who,text){const p=document.createElement('p'),b=document.createElement('b');b.className='k'+seat;b.textContent=who+': ';p.append(b,text);put('log',p)}
-function noteLine(text,fine){const p=document.createElement('p');p.className=noteClass(text,fine);p.textContent=text;put('notes',p)}
+function noteLine(text,fine,id){const p=document.createElement('p');p.dataset.i=id;p.className=noteClass(text,fine);p.textContent=text;put('notes',p)}
 function showTab(id){tab=id;for(const k of ['log','notes']){pane(k).hidden=k!=id;tabBtn(k).setAttribute('aria-selected',k==id)}chat.querySelector('.row').hidden=id!='log';tabBtn(id).classList.remove('new');pane(id).scrollTop=pane(id).scrollHeight}
 const clearChat=()=>{for(const k of ['log','notes']){pane(k).textContent='';tabBtn(k).classList.remove('new')}showTab('log')};
 for(const k of ['log','notes'])tabBtn(k).onclick=()=>showTab(k);
 function drawLog(){const fresh=V.log.filter(l=>l.id>seen);
  if(!V.log.length)clearChat();
- for(const l of fresh){if(l.kind=='chat')msgLine(l.by??0,l.name??'',l.text);else noteLine(l.text,l.kind=='fine');seen=l.id;if(chat.hidden&&l.kind=='chat')U++}}
+ for(const l of V.log)if(l.iptal)document.querySelector(`#notes p[data-i="${l.id}"]`)?.classList.add('iptal');
+ for(const l of fresh){if(l.kind=='chat')msgLine(l.by??0,l.name??'',l.text);else noteLine(l.text,l.kind=='fine',l.id);if(l.iptal)document.querySelector(`#notes p[data-i="${l.id}"]`)?.classList.add('iptal');seen=l.id;if(chat.hidden&&l.kind=='chat')U++}}
 
 // ---- kurallar (yalnızca ıstaka göstergesi ve dizme için) ----
 const tileById=id=>V.hand.find(t=>t.id===id);
