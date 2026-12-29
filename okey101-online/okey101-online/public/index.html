@@ -364,7 +364,8 @@ function solve(h,split,most){
  return{g,v}}
 const bestSeries=(h,split,most)=>solve(h,split,most).g;
 // seri diziliş: perlerde en çok taş, iki okey ayrı perlere; yalnızca birlikteyken 101 oluyorsa birlikte kalır
-const seriesFor=h=>{const v=g=>g.reduce((s,x)=>s+meldV(x),0),a=bestSeries(h,1,1),b=bestSeries(h);return v(a)<101&&v(b)>=101?b:a};
+// el açmadan önce en yüksek toplam (okey en yüksek taşlara gider; iki okey, toplam düşmüyorsa ayrı perlere); açtıktan sonra en çok taş
+const seriesFor=h=>{if(V.players[V.me].open)return bestSeries(h,1,1);const v=g=>g.reduce((s,x)=>s+meldV(x),0),a=bestSeries(h,1),b=bestSeries(h);return v(b)>v(a)?b:a};
 function pairList(h){const wild=t=>t.w||isGos(t),rest=h.filter(t=>!wild(t)),W=h.filter(wild),g=[];
  for(let i=0;i<rest.length;i++){const j=rest.findIndex((u,k)=>k>i&&u.c==rest[i].c&&u.n==rest[i].n);if(j>0){g.push([rest[i],rest[j]]);rest.splice(j,1);rest.splice(i--,1)}}
  rest.sort((a,b)=>b.n-a.n);while(W.length&&rest.length)g.push([rest.shift(),W.pop()]);if(W.length>1)g.push(W.splice(0,2));return g}
