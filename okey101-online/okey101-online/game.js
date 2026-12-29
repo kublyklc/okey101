@@ -130,7 +130,7 @@ class Game {
     if (this.snapshot) return;
     const P = this.P[this.turn];
     this.snapshot = { table: this.table.map(m => ({ ...m, ts: [...m.ts] })), h: [...P.h], open: P.open, sv: P.sv, pc: P.pc, ilk: P.ilk, odul: P.odul,
-      pen: this.P.map(x => x.pen), taken: this.taken, tk: this.tk };
+      pen: this.P.map(x => x.pen), seq: this.seq, taken: this.taken, tk: this.tk };
   }
   undo() {
     const u = this.snapshot; if (!u) return false;
@@ -138,6 +138,7 @@ class Game {
     Object.assign(this.P[this.turn], { h: u.h, open: u.open, sv: u.sv, pc: u.pc, ilk: u.ilk, odul: u.odul });
     this.P.forEach((x, i) => x.pen = u.pen[i]);
     this.snapshot = null;
+    for (const l of this.log) if (l.kind == 'fine' && l.id > u.seq) l.iptal = 1;
     this.say(`${this.name(this.turn)} taşlarını geri topladı. Bu turda bununla yazılan cezalar silindi.`);
     return true;
   }
