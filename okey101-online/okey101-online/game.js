@@ -44,7 +44,7 @@ class Game {
   constructor(onChange, onFx) {
     this.onChange = onChange; this.fx = onFx;
     this.seats = [null, null, null, null]; // {name, token, online}
-    this.phase = 'lobby'; this.N = 15; this.T = 0; this.ceza = 1; this.rekor = 1; this.yardim = 1; this.H = []; this.log = []; this.seq = 0; this.timer = null;
+    this.phase = 'lobby'; this.N = 15; this.T = 0; this.ceza = 1; this.rekor = 1; this.yardim = 1; this.katli = 0; this.H = []; this.log = []; this.seq = 0; this.timer = null;
   }
   name(i) { return this.seats[i] ? this.seats[i].name : BOTS[i] + ' (bot)'; }
   auto(i) { return !this.seats[i] || !this.seats[i].online; }
@@ -237,6 +237,21 @@ class Game {
     const t = this.taken; this.tk = null; this.remove(p, [t]);
     this.P[(p + 3) % 4].pile.push(t); this.drawn = 0;
   }
+  // katlamalı: açmak için önceki en yüksek açışı geçmek gerekir
+  esik(cift) {
+    const t = cift ? 5 : 101;
+    return this.katli ? Math.max(t, ...this.P.filter(P => P.open == (cift ? 2 : 1)).map(P => P.ilk + 1)) : t;
+  }
+  // eşiğin altında açmaya kalkan ceza yer, taşlar ıstakada kalır (turda bir kez yazılır)
+  yetmedi(p, v, cift) {
+    const P = this.P[p], e = this.esik(cift), b = cift ? ' çift' : '';
+    let c = '';
+    if (this.ceza && P.hata !== this.tno) {
+      P.hata = this.tno; P.pen += 101; c = ' +101 ceza.';
+      this.say(`${this.name(p)} +101 ceza: ${v}${b} ile açmaya kalktı, en az ${e}${b} gerekiyordu.`, 'fine');
+    }
+    return `Yetmiyor: en az ${e}${b} gerekli. Taşların geri toplandı.${c}`;
+  }
   open(p, groups, pair) {
     const P = this.P[p];
     const g = groups.filter(x => pair ? this.isPair(x) : meld(x)), n = g.flat().length;
@@ -247,9 +262,11 @@ class Game {
     if (pair) {
       if (P.open == 1) return this.pairWork(p, groups);
       if (!P.open && g.length < 5) return 'Çift açmak için en az 5 çift gerekli.';
+      if (!P.open && g.length < this.esik(true)) return this.yetmedi(p, g.length, true);
     } else {
       if (P.open == 2) return 'Çift açtın, yeni seri açamazsın.';
       if (!P.open && v < 101) return `Toplam ${v}. Açmak için 101 gerekli.`;
+      if (!P.open && v < this.esik(false)) return this.yetmedi(p, v, false);
     }
     this.lay(p, g, pair);
     this.say(pair ? `${this.name(p)} ${g.length} çift açtı.` : `${this.name(p)} seri açtı (${v}).`);
@@ -330,9 +347,9 @@ class Game {
     }
     const yazdirir = this.ceza && top.n >= 8;
     const h = [...P.h, top], b = bestMelds(h), f = b.g.flat();
-    if (b.v >= 101 && f.includes(top) && f.length < h.length && (yazdirir || this.acar(p, b.v, false, h.length - f.length))) return 1;
+    if (b.v >= this.esik(false) && f.includes(top) && f.length < h.length && (yazdirir || this.acar(p, b.v, false, h.length - f.length))) return 1;
     const pr = this.pairsOf(h);
-    return pr.length >= 5 && pr.length * 2 < h.length && pr.flat().includes(top)
+    return pr.length >= this.esik(true) && pr.length * 2 < h.length && pr.flat().includes(top)
       && (yazdirir || this.acar(p, pr.length, true, h.length - pr.length * 2)) ? 2 : 0;
   }
   bot() {
@@ -346,13 +363,13 @@ class Game {
     this.drawn = 1;
     this.sizes = this.table.map(m => m.ts.length); this.botting = true;
     const b = bestMelds(P.h), pr = this.pairsOf(P.h);
-    if (P.open != 2 && want != 2 && (P.open || b.v >= 101 && (P.h.includes(this.tk) || this.acar(p, b.v, false, P.h.length - b.g.flat().length)))) {
+    if (P.open != 2 && want != 2 && (P.open || b.v >= this.esik(false) && (P.h.includes(this.tk) || this.acar(p, b.v, false, P.h.length - b.g.flat().length)))) {
       while (b.g.length && b.g.flat().length >= P.h.length) b.g.pop();
-      if (b.g.length) { this.lay(p, b.g); if (!P.open) this.say(`${this.name(p)} seri açtı (${P.sv}).`); P.open = 1; }
+      if (b.g.length && (P.open || b.g.reduce((a, x) => a + meld(x).v, 0) >= this.esik(false))) { this.lay(p, b.g); if (!P.open) this.say(`${this.name(p)} seri açtı (${P.sv}).`); P.open = 1; }
     }
-    if (P.open != 1 && (P.open || pr.length >= 5 && (want == 2 || this.acar(p, pr.length, true, P.h.length - pr.length * 2)))) {
+    if (P.open != 1 && (P.open || pr.length >= this.esik(true) && (want == 2 || this.acar(p, pr.length, true, P.h.length - pr.length * 2)))) {
       while (pr.length && pr.length * 2 >= P.h.length) pr.pop();
-      if (pr.length) { this.lay(p, pr, true); if (!P.open) this.say(`${this.name(p)} çift açtı (${pr.length} çift).`); P.open = 2; }
+      if (pr.length && (P.open || pr.length >= this.esik(true))) { this.lay(p, pr, true); if (!P.open) this.say(`${this.name(p)} çift açtı (${pr.length} çift).`); P.open = 2; }
     }
     if (P.open == 1 && this.table.some(m => m.type == 'pair')) {
       const x = this.naturalPairs(P.h);
@@ -398,7 +415,7 @@ class Game {
 
   // Bir koltuğun görebileceği durum: yalnızca kendi taşları gider.
   view(me) {
-    const s = { phase: this.phase, me, N: this.N, T: this.T, ceza: this.ceza, rekor: this.rekor, yardim: this.yardim, H: this.H, HP: this.HP || [], HO: this.HO || [], log: this.log, result: this.result,
+    const s = { phase: this.phase, me, N: this.N, T: this.T, ceza: this.ceza, rekor: this.rekor, yardim: this.yardim, katli: this.katli, H: this.H, HP: this.HP || [], HO: this.HO || [], log: this.log, result: this.result,
       seats: this.seats.map((x, i) => ({ name: this.name(i), bot: !x, online: !!(x && x.online), voice: (x && x.voice) || 0, muted: !!(x && x.muted) })) };
     if (this.phase == 'lobby') return s;
     const tile = t => t && { id: t.id, c: t.c, n: t.n, w: t.w, fake: t.fake };
