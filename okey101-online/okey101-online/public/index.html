@@ -235,6 +235,7 @@ body{position:fixed;margin:0;height:auto;top:env(safe-area-inset-top,0px);right:
 
 .modlar{display:grid;grid-template-columns:auto auto;justify-content:center;justify-items:start;gap:8px 18px}
 #notes p.iptal{text-decoration:line-through;opacity:.55}#notes p.iptal::after{content:"İPTAL";display:inline-block;margin-left:6px;color:#8ef07f;font-size:11px}
+.botlar{display:flex;gap:8px;align-items:flex-start;justify-content:center}.botlar>span{font-size:14px;line-height:30px}.botlar label{display:flex;flex-direction:column;align-items:center;gap:1px;margin:0;font-size:11px;opacity:.95}.botlar input{width:118px;height:30px;padding:0 6px;font-size:14px;text-align:center}
 </style></head><body><main id="s"></main>
 <div id="chat" hidden><div class="tabs" role="tablist"><button type="button" role="tab" data-tab="log" aria-selected="true">Mesajlar</button><button type="button" role="tab" data-tab="notes" aria-selected="false">Bildirimler</button></div><div id="log" aria-live="polite"></div><div id="notes" aria-live="polite" hidden></div><div class="row"><input id="say" maxlength="120" placeholder="Mesaj yaz" aria-label="Mesaj"><button id="sendb">Gönder</button></div></div>
 <script>
@@ -391,24 +392,30 @@ const tile=(t,extra='')=>`<div class="t ${t.fake?'f':'c'+t.c}${t.w?' w" title="O
 const at=(x,y,h,attr='')=>`<div class="a" style="left:${x}px;top:${y}px" ${attr}>${h}</div>`;
 // kaydırmalı aç/kapa düğmesi ve masadaki mod etiketleri
 const sw=(id,label,cls,on,locked)=>`<label class="sw ${cls}"><input type="checkbox" role="switch" id="${id}"${on?' checked':''}${locked?' disabled':''}><i></i><span>${label}</span></label>`;
+const BOTDEF=['Ali','Yasin','Muhammed'],BOTYER=['sağındaki','karşındaki (eşin)','solundaki'];
+const adTemiz=s=>String(s??'').replace(/[<>&"'`]/g,'').trim().slice(0,12);
+function botAdlari(){let a=[];try{a=JSON.parse(localStorage.getItem('okeyBots'))||[]}catch(e){}return BOTDEF.map((d,i)=>adTemiz(a[i])||d)}
+const botYaz=(i,v)=>{const a=botAdlari();a[i]=adTemiz(v)||BOTDEF[i];try{localStorage.setItem('okeyBots',JSON.stringify(a))}catch(e){}return a[i]};
+const botGirdi=(i,ad,alt)=>`<label><input data-bot="${i}" maxlength="12" value="${ad}" aria-label="${alt} botun adı" autocomplete="off">${alt}</label>`;
+const botSatiri=()=>`<div class="botlar"><span>Botlar</span>${botAdlari().map((a,i)=>botGirdi(i,a,BOTYER[i])).join('')}</div>`;
 const modes=(ceza,rekor,yardim,katli,locked)=>`<div class="modlar">${sw('mc','Ceza','kirmizi',ceza,locked)}${sw('mr','Rekor','altin',rekor,locked)}${sw('my','Yardım','yesil',yardim,locked)}${sw('mk','Katlamalı','mavi',katli,locked)}</div>`;
 const modPills=(ceza,rekor,yardim,katli)=>`<div class="pill mod${ceza?' ceza':''}">${ceza?'Cezalı':'Cezasız'}</div><div class="pill mod${rekor?' rekor':''}">${rekor?'Rekorlu':'Rekorsuz'}</div><div class="pill mod${yardim?' yardim':''}">${yardim?'Yardımlı':'Yardımsız'}</div><div class="pill mod${katli?' katli':''}">${katli?'Katlamalı':'Katlamasız'}</div>`;
 const savedKatli=()=>store('okeyKatli')==='1'?1:0; // katlamalı, seçilmediyse kapalı
 const saved=k=>store(k)==='0'?0:1; // son seçilen mod; hiç seçilmediyse açık
 function start(err=''){const code=new URLSearchParams(location.search).get('oda');
- S.innerHTML=`<div class="a ov">${fsBtn('fsb')}<h1>101 Okey</h1><label>Adın <input class="name" id="nm" maxlength="14" value="${esc(store('okeyName')||'')}"></label>`+
+ S.innerHTML=`<div class="a ov">${fsBtn('fsb')}<h1>101 Okey</h1><label>Adın <input class="name" id="nm" maxlength="14" value="${esc(store('okeyName')||'')}"></label>`+(code?'':botSatiri())+
  (code?`<button data-a="join">${esc(code)} odasına katıl</button><button class="b" data-a="forget">Yeni oda kur</button>`:`${modes(saved('okeyCeza'),saved('okeyRekor'),saved('okeyYardim'),savedKatli())}<button data-a="solo">Tekli Oyun</button><button data-a="duo">Eşli Oyun</button><button data-a="create">Online Oyun</button><div class="bycode"><input id="kod" maxlength="8" placeholder="Oda kodu" aria-label="Oda kodu" autocomplete="off" autocapitalize="characters"><button class="b" data-a="joincode">Katıl</button></div>`)+`<p>${esc(err)}</p></div>`}
-async function enter(route,data){const name=document.getElementById('nm').value.trim();store('okeyName',name);const r=await post(route,{name,ceza:saved('okeyCeza'),rekor:saved('okeyRekor'),yardim:saved('okeyYardim'),katli:savedKatli(),...data});if(r.error)return start(r.error);connect({code:r.code,token:r.token});return 1}
+async function enter(route,data){const name=document.getElementById('nm').value.trim();store('okeyName',name);const r=await post(route,{name,ceza:saved('okeyCeza'),rekor:saved('okeyRekor'),yardim:saved('okeyYardim'),katli:savedKatli(),bots:botAdlari(),...data});if(r.error)return start(r.error);connect({code:r.code,token:r.token});return 1}
 // oda ekranı: dört sandalyeli masa; boş sandalyeye tıklayan oraya oturur (0 alt, 1 sağ, 2 üst, 3 sol: oyundaki sıra yönü)
 function seatV(i){const s=V.seats[i],me=i==V.me,team=V.T?(i%2?'B':'A'):'';
- const who=s.bot?'Boş sandalye':esc(s.name)+vMark(i),note=s.bot?'Oturmak için tıkla':me?'Sen':!s.online?'bağlantısı koptu':'oturuyor';
+ const who=s.bot?esc(V.botAd[i]):esc(s.name)+vMark(i),note=s.bot?'Bot · oturmak için tıkla':me?'Sen':!s.online?'bağlantısı koptu':'oturuyor';
  return`<button class="seat s${i} ${s.bot?'free':me?'mine':'full'} ${team?'team'+team:''}" data-a="sit" data-seat="${i}" ${s.bot?'':'aria-disabled="true"'}>${team?`<i>${team} takımı</i>`:''}<b>${who}</b><small>${note}</small></button>`}
 function lobby(){const host=V.host==V.me,link=location.origin+'/?oda='+V.code;
  return`<div class="a ov lobby"><button class="b homeb" data-a="gohome">Ana Menü</button>${fsBtn('fsb')}<h2>Oda ${V.code}</h2><div class="lnk"><input readonly value="${esc(link)}" aria-label="Davet linki"><button data-a="copy">Linki kopyala</button></div><p>${esc(msg)}</p>
  <div class="hall"><div class="masa">${[0,1,2,3].map(seatV).join('')}<div class="cuha"><span>101</span>OKEY</div></div>
  <div class="side2"><label>El sayısı <input id="el" type="number" min="1" max="50" value="${V.N}" ${host?'':'disabled'}></label><label>Oyun türü <select id="es" ${host?'':'disabled'}><option value="0">Tek</option><option value="1" ${V.T?'selected':''}>Eşli</option></select></label><div class="lmod">${modes(V.ceza,V.rekor,V.yardim,V.katli,!host)}</div>
  ${vBtn()}<button class="b" data-a="radio">📻 Radyo</button>
- ${host?'<button data-a="begin">Oyunu başlat</button>':'<p>Kurucunun oyunu başlatması bekleniyor.</p>'}<small>Boş sandalyeler botlarla doldurulur.<br>Eşli oyunda karşılıklı oturanlar takım olur.</small></div></div></div>`}
+ ${host?'<button data-a="begin">Oyunu başlat</button>':'<p>Kurucunun oyunu başlatması bekleniyor.</p>'}<small>Boş sandalyeler botlarla doldurulur.<br>Eşli oyunda karşılıklı oturanlar takım olur.</small></div></div>${host?`<div class="botlar"><span>Bot isimleri</span>${[1,2,3,0].filter(i=>V.seats[i].bot).map(i=>botGirdi(i,esc(V.botAd[i]),['alt','sağ','üst','sol'][i])).join('')}</div>`:''}</div>`}
 const nm=i=>esc(V.seats[i].name);
 const vBtn=()=>`<button class="b" data-a="voice">${vLabel()}</button>`;
 // her oyuncu (eşlide takım) için Sayı sütunu; Ceza ve Rekor sütunları yalnızca o mod açıksa görünür
@@ -428,7 +435,7 @@ function ending(){const T=table(),r=V.result,done=V.phase=='over',min=Math.min(.
  return`<div class="a ov"><button class="b homeb" data-a="gohome">Ana Menü</button><h2>${r.win<0?'Orta bitti':nm(r.win)+(r.kafa?' kafadan bitirdi':' eli bitirdi')}${r.okey?' (okey ile)':''}${r.cift?' (çiftten)':''}</h2>${done?`<h2 style="color:#ffd45a">Oyunun kazananı: ${T.rows.filter((_,i)=>T.tot[i]==min).join(', ')} (${min} puan)</h2>`:''}${T.html}${host?`<button data-a="${done?'tolobby':'next'}">${done?'Yeni oyun':`Sonraki el (${V.H.length+1}/${V.N})`}</button>`:'<p>Kurucu bekleniyor.</p>'}</div>`}
 const left=()=>Math.max(0,Math.ceil((V.left-(Date.now()-got))/1000));
 function render(){if(!V)return;
- if(V.phase=='lobby'){if(document.activeElement?.id!='el')S.innerHTML=lobby();return}
+ if(V.phase=='lobby'){if(document.activeElement?.id!='el'&&!document.activeElement?.dataset?.bot)S.innerHTML=lobby();return}
  const me=V.me,seat=r=>(me+r)%4,mine=V.turn==me,playing=V.phase=='play',g=groups(),sum=g.reduce((a,x)=>a+meldV(x),0),pc=g.filter(V.players[V.me].open==1?strictPair:isPair).length;
  // isim kutusu sabit boyutta; el açılınca yanında yalnızca ilk açışın değeri durur (kendi kutunda isim yok)
  const name=(R,x,y)=>{const i=seat(R),p=V.players[i],on=(holding()?(V.me+hold.p)%4:V.turn)==i&&playing,side=R%2;
@@ -480,9 +487,11 @@ const acts={
  scores:()=>{showT=!showT;chat.hidden=true;render()},
  chat:()=>{chat.hidden=!chat.hidden;U=0;render();if(!chat.hidden){showTab(tab);if(tab=='log')box.focus()}}};
 S.onclick=e=>{const a=e.target.closest('[data-a]');if(!a)return;if(a.dataset.a=='draw'&&Date.now()-noDraw<150)return;acts[a.dataset.a]?.(a)};
-S.onchange=e=>{const id=e.target.id;if(!['el','es','mc','mr','my','mk'].includes(id))return;
+S.addEventListener('input',e=>{const i=e.target.dataset?.bot;if(i!==undefined&&V?.phase!='lobby')botYaz(+i,e.target.value)});
+S.onchange=e=>{const id=e.target.id,bi=e.target.dataset?.bot;if(bi===undefined&&!['el','es','mc','mr','my','mk'].includes(id))return;
+ const bots=V?.phase=='lobby'?[...V.botAd]:null;if(bi!==undefined&&bots){bots[bi]=adTemiz(e.target.value);if(+bi)botYaz(bi-1,e.target.value)}
  const key={mc:'okeyCeza',mr:'okeyRekor',my:'okeyYardim',mk:'okeyKatli'}[id];if(key)store(key,e.target.checked?'1':'0');
- if(V?.phase!='lobby')return;const q=x=>S.querySelector(x),N=q('#el').value,T=+q('#es').value,ceza=+q('#mc').checked,rekor=+q('#mr').checked,yardim=+q('#my').checked,katli=+q('#mk').checked;e.target.blur();act('settings',{N,T,ceza,rekor,yardim,katli})};
+ if(V?.phase!='lobby')return;const q=x=>S.querySelector(x),N=q('#el').value,T=+q('#es').value,ceza=+q('#mc').checked,rekor=+q('#mr').checked,yardim=+q('#my').checked,katli=+q('#mk').checked;e.target.blur();act('settings',{N,T,ceza,rekor,yardim,katli,bots})};
 function send(){const v=box.value.trim();if(!v)return;box.value='';act('chat',{text:v})}
 document.getElementById('sendb').onclick=send;box.onkeydown=e=>{if(e.key=='Enter'&&!e.isComposing)send()};
 // yardımsız modda okey açık durur; basılı tutulunca dönerek kapanır, yine basılı tutulunca açılır
