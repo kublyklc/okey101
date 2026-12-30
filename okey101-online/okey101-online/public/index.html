@@ -392,10 +392,10 @@ const tile=(t,extra='')=>`<div class="t ${t.fake?'f':'c'+t.c}${t.w?' w" title="O
 const at=(x,y,h,attr='')=>`<div class="a" style="left:${x}px;top:${y}px" ${attr}>${h}</div>`;
 // kaydırmalı aç/kapa düğmesi ve masadaki mod etiketleri
 const sw=(id,label,cls,on,locked)=>`<label class="sw ${cls}"><input type="checkbox" role="switch" id="${id}"${on?' checked':''}${locked?' disabled':''}><i></i><span>${label}</span></label>`;
-const BOTDEF=['Ali','Yasin','Muhammed'],BOTYER=['sağındaki','karşındaki (eşin)','solundaki'];
+const BOTDEF=['Oyuncu 1','Oyuncu 2','Oyuncu 3'],BOTYER=['sağındaki','karşındaki (eşin)','solundaki'];
 const adTemiz=s=>String(s??'').replace(/[<>&"'`]/g,'').trim().slice(0,12);
-function botAdlari(){let a=[];try{a=JSON.parse(localStorage.getItem('okeyBots'))||[]}catch(e){}return BOTDEF.map((d,i)=>adTemiz(a[i])||d)}
-const botYaz=(i,v)=>{const a=botAdlari();a[i]=adTemiz(v)||BOTDEF[i];try{localStorage.setItem('okeyBots',JSON.stringify(a))}catch(e){}return a[i]};
+function botAdlari(){let a=[];try{a=JSON.parse(localStorage.getItem('okeyBot2'))||(JSON.parse(localStorage.getItem('okeyBots'))||[]).map((v,i)=>v==['Ali','Yasin','Muhammed'][i]?'':v)}catch(e){}return BOTDEF.map((d,i)=>adTemiz(a[i])||d)}
+const botYaz=(i,v)=>{const a=botAdlari();a[i]=adTemiz(v)||BOTDEF[i];try{localStorage.setItem('okeyBot2',JSON.stringify(a))}catch(e){}return a[i]};
 const botGirdi=(i,ad,alt)=>`<label><input data-bot="${i}" maxlength="12" value="${ad}" aria-label="${alt} botun adı" autocomplete="off">${alt}</label>`;
 const botSatiri=()=>`<div class="botlar"><span>Botlar</span>${botAdlari().map((a,i)=>botGirdi(i,a,BOTYER[i])).join('')}</div>`;
 const modes=(ceza,rekor,yardim,katli,locked)=>`<div class="modlar">${sw('mc','Ceza','kirmizi',ceza,locked)}${sw('mr','Rekor','altin',rekor,locked)}${sw('my','Yardım','yesil',yardim,locked)}${sw('mk','Katlamalı','mavi',katli,locked)}</div>`;
