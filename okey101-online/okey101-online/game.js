@@ -1,6 +1,6 @@
 // 101 Okey kuralları. Tüm oyun durumu sunucuda tutulur.
 const COLORS = ['kırmızı', 'sarı', 'mavi', 'siyah'];
-const BOTS = ['Deniz', 'Ali', 'Yasin', 'Muhammed'];
+const BOTS = ['Oyuncu 4', 'Oyuncu 1', 'Oyuncu 2', 'Oyuncu 3'];
 const tn = t => t.w ? 'okey' : t.fake ? 'sahte okey' : COLORS[t.c] + ' ' + t.n;
 
 function run(ts) {
