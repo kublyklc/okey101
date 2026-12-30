@@ -1,6 +1,6 @@
 // Bağımlılık yok: node server.js
 const http = require('http'), fs = require('fs'), path = require('path'), crypto = require('crypto'), zlib = require('zlib');
-const { Game } = require('./game');
+const { Game, BOTS } = require('./game');
 
 const PORT = process.env.PORT || 3000;
 const PAGE = path.join(__dirname, 'public', 'index.html');
@@ -14,6 +14,8 @@ let voiceSeq = 0;
 const rooms = new Map(); // kod -> {game, streams:Set, idleSince}
 
 const clean = (s, max) => String(s ?? '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, max);
+// bot adları: ilk koltuk numarasından başlayarak yazılır; boş bırakılan varsayılana döner
+const botNames = (g, list, from) => Array.isArray(list) && list.slice(0, 4 - from).forEach((v, i) => { g.botAd[i + from] = clean(String(v ?? '').replace(/[<>&"'`]/g, ''), 12) || BOTS[i + from]; });
 const newCode = () => crypto.randomBytes(4).toString('hex').toUpperCase();
 const send = (res, event, data) => res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
 // kurucu: odaya en önce giren çevrim içi oyuncu (sandalye değiştirmek kurucuyu değiştirmez)
@@ -49,6 +51,7 @@ function api(route, d) {
     const room = createRoom();
     const token = seatPlayer(room, clean(d.name, 14) || 'Kurucu');
     room.game.ceza = d.ceza === 0 ? 0 : 1; room.game.rekor = d.rekor === 0 ? 0 : 1; room.game.yardim = d.yardim === 0 ? 0 : 1; room.game.katli = d.katli === 1 ? 1 : 0;
+    botNames(room.game, d.bots, 1);
     if (d.solo) { room.game.T = d.team ? 1 : 0; room.game.start(); } // tek oyunculu: boş koltuklar bot, hemen başlar
     return { code: room.code, token };
   }
@@ -97,7 +100,7 @@ function api(route, d) {
     if (g.phase == 'lobby' && to >= 0 && to < 4 && !g.seats[to]) { g.seats[to] = g.seats[seat]; g.seats[seat] = null; for (const c of room.streams) if (c.seat === seat) c.seat = to; }
   } else if (['settings', 'start', 'next', 'lobby'].includes(d.a)) {
     if (!host) error = 'Bunu yalnızca oda kurucusu yapabilir.';
-    else if (d.a == 'settings' && g.phase == 'lobby') { g.N = Math.min(50, Math.max(1, parseInt(d.N) || 15)); g.T = d.T ? 1 : 0; g.ceza = d.ceza === 0 ? 0 : 1; g.rekor = d.rekor === 0 ? 0 : 1; g.yardim = d.yardim === 0 ? 0 : 1; g.katli = d.katli === 1 ? 1 : 0; }
+    else if (d.a == 'settings' && g.phase == 'lobby') { g.N = Math.min(50, Math.max(1, parseInt(d.N) || 15)); g.T = d.T ? 1 : 0; g.ceza = d.ceza === 0 ? 0 : 1; g.rekor = d.rekor === 0 ? 0 : 1; g.yardim = d.yardim === 0 ? 0 : 1; g.katli = d.katli === 1 ? 1 : 0; botNames(g, d.bots, 0); }
     else if (d.a == 'start' && g.phase == 'lobby') g.start();
     else if (d.a == 'next' && g.phase == 'handEnd') g.newHand();
     else if (d.a == 'lobby' && g.phase == 'over') { g.phase = 'lobby'; g.H = []; g.log = []; }

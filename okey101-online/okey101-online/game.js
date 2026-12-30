@@ -44,9 +44,10 @@ class Game {
   constructor(onChange, onFx) {
     this.onChange = onChange; this.fx = onFx;
     this.seats = [null, null, null, null]; // {name, token, online}
+    this.botAd = [...BOTS]; // boş koltuklardaki botların adları (kurucu değiştirir)
     this.phase = 'lobby'; this.N = 15; this.T = 0; this.ceza = 1; this.rekor = 1; this.yardim = 1; this.katli = 0; this.H = []; this.log = []; this.seq = 0; this.timer = null;
   }
-  name(i) { return this.seats[i] ? this.seats[i].name : BOTS[i] + ' (bot)'; }
+  name(i) { return this.seats[i] ? this.seats[i].name : this.botAd[i] + ' (bot)'; }
   auto(i) { return !this.seats[i] || !this.seats[i].online; }
   say(text, kind = 'ev', who) { this.log.push({ id: ++this.seq, text, kind, ...who }); if (this.log.length > 150) this.log.shift(); if (kind == 'fine') this.fx('fine'); }
 
@@ -419,7 +420,7 @@ class Game {
 
   // Bir koltuğun görebileceği durum: yalnızca kendi taşları gider.
   view(me) {
-    const s = { phase: this.phase, me, N: this.N, T: this.T, ceza: this.ceza, rekor: this.rekor, yardim: this.yardim, katli: this.katli, H: this.H, HP: this.HP || [], HO: this.HO || [], log: this.log, result: this.result,
+    const s = { phase: this.phase, botAd: this.botAd, me, N: this.N, T: this.T, ceza: this.ceza, rekor: this.rekor, yardim: this.yardim, katli: this.katli, H: this.H, HP: this.HP || [], HO: this.HO || [], log: this.log, result: this.result,
       seats: this.seats.map((x, i) => ({ name: this.name(i), bot: !x, online: !!(x && x.online), voice: (x && x.voice) || 0, muted: !!(x && x.muted) })) };
     if (this.phase == 'lobby') return s;
     const tile = t => t && { id: t.id, c: t.c, n: t.n, w: t.w, fake: t.fake };
@@ -432,4 +433,4 @@ class Game {
       table: this.table.map(m => ({ type: m.type, s: m.s, ts: m.ts.map(tile) })) };
   }
 }
-module.exports = { Game };
+module.exports = { Game, BOTS };
