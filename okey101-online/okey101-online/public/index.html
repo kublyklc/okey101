@@ -236,6 +236,7 @@ body{position:fixed;margin:0;height:auto;top:env(safe-area-inset-top,0px);right:
 .modlar{display:grid;grid-template-columns:auto auto;justify-content:center;justify-items:start;gap:8px 18px}
 #notes p.iptal{text-decoration:line-through;opacity:.55}#notes p.iptal::after{content:"İPTAL";display:inline-block;margin-left:6px;color:#8ef07f;font-size:11px}
 .botlar{display:flex;gap:8px;align-items:flex-start;justify-content:center}.botlar>span{font-size:14px;line-height:30px}.botlar label{display:flex;flex-direction:column;align-items:center;gap:1px;margin:0;font-size:11px;opacity:.95}.botlar input{width:118px;height:30px;padding:0 6px;font-size:14px;text-align:center}
+.ov .lnk button{min-width:0;white-space:nowrap}.ov .lnk .wa{background:linear-gradient(#2fbf5f,#14803a);color:#fff}
 </style></head><body><main id="s"></main>
 <div id="chat" hidden><div class="tabs" role="tablist"><button type="button" role="tab" data-tab="log" aria-selected="true">Mesajlar</button><button type="button" role="tab" data-tab="notes" aria-selected="false">Bildirimler</button></div><div id="log" aria-live="polite"></div><div id="notes" aria-live="polite" hidden></div><div class="row"><input id="say" maxlength="120" placeholder="Mesaj yaz" aria-label="Mesaj"><button id="sendb">Gönder</button></div></div>
 <script>
@@ -411,7 +412,7 @@ function seatV(i){const s=V.seats[i],me=i==V.me,team=V.T?(i%2?'B':'A'):'';
  const who=s.bot?esc(V.botAd[i]):esc(s.name)+vMark(i),note=s.bot?'Bot · oturmak için tıkla':me?'Sen':!s.online?'bağlantısı koptu':'oturuyor';
  return`<button class="seat s${i} ${s.bot?'free':me?'mine':'full'} ${team?'team'+team:''}" data-a="sit" data-seat="${i}" ${s.bot?'':'aria-disabled="true"'}>${team?`<i>${team} takımı</i>`:''}<b>${who}</b><small>${note}</small></button>`}
 function lobby(){const host=V.host==V.me,link=location.origin+'/?oda='+V.code;
- return`<div class="a ov lobby"><button class="b homeb" data-a="gohome">Ana Menü</button>${fsBtn('fsb')}<h2>Oda ${V.code}</h2><div class="lnk"><input readonly value="${esc(link)}" aria-label="Davet linki"><button data-a="copy">Linki kopyala</button></div><p>${esc(msg)}</p>
+ return`<div class="a ov lobby"><button class="b homeb" data-a="gohome">Ana Menü</button>${fsBtn('fsb')}<h2>Oda ${V.code}</h2><div class="lnk"><input readonly value="${esc(link)}" aria-label="Davet linki"><button data-a="copy">Linki kopyala</button><button class="wa" data-a="share">WhatsApp'ta paylaş</button></div><p>${esc(msg)}</p>
  <div class="hall"><div class="masa">${[0,1,2,3].map(seatV).join('')}<div class="cuha"><span>101</span>OKEY</div></div>
  <div class="side2"><label>El sayısı <input id="el" type="number" min="1" max="50" value="${V.N}" ${host?'':'disabled'}></label><label>Oyun türü <select id="es" ${host?'':'disabled'}><option value="0">Tek</option><option value="1" ${V.T?'selected':''}>Eşli</option></select></label><div class="lmod">${modes(V.ceza,V.rekor,V.yardim,V.katli,!host)}</div>
  ${vBtn()}<button class="b" data-a="radio">📻 Radyo</button>
@@ -477,6 +478,7 @@ const acts={
  join:()=>{const code=new URLSearchParams(location.search).get('oda').toUpperCase();enter('/api/join',{code,token:store('okey:'+code)})},
  forget:()=>{history.replaceState(null,'','/');start()},
  copy:async()=>{const i=S.querySelector('.lnk input');i.select();try{await navigator.clipboard.writeText(i.value)}catch(e){document.execCommand('copy')}say('Link kopyalandı.')},
+ share:()=>window.open('https://wa.me/?text='+encodeURIComponent('101 Okey\'e gel! '+S.querySelector('.lnk input').value),'_blank','noopener'),
  sit:e=>act('sit',{seat:+e.dataset.seat}),
  begin:()=>act('start'),next:()=>act('next'),tolobby:()=>act('lobby'),
  draw:()=>act('draw'),undo:()=>act('undo'),back:()=>act('back'),work:()=>act('autowork'),
