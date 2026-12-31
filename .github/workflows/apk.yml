@@ -14,13 +14,13 @@ jobs:
         with: { distribution: temurin, java-version: '17' }
       - name: Uygulama dosyalarını hazırla
         run: |
-          mkdir -p app/assets app/res/drawable app/src/com/kubi/okey101 app/classes app/dex
+          mkdir -p app/assets app/res/drawable app/res/mipmap-anydpi app/res/mipmap-anydpi-v26 app/res/values app/src/com/kubi/okey101 app/classes app/dex
           cp 101-Okey.html app/assets/index.html
           cat > app/AndroidManifest.xml <<'XML'
           <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.kubi.okey101"
               android:versionCode="${{ github.run_number }}" android:versionName="1.${{ github.run_number }}">
             <uses-permission android:name="android.permission.INTERNET"/>
-            <application android:label="101 Okey" android:icon="@drawable/ikon" android:usesCleartextTraffic="true"
+            <application android:label="101 Okey" android:icon="@mipmap/ikon" android:usesCleartextTraffic="true"
                 android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen">
               <activity android:name=".MainActivity" android:exported="true" android:screenOrientation="sensorLandscape"
                   android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|uiMode|density"
@@ -33,18 +33,49 @@ jobs:
             </application>
           </manifest>
           XML
-          cat > app/res/drawable/ikon.xml <<'XML'
+          cat > app/res/drawable/ikon_on.xml <<'XML'
           <vector xmlns:android="http://schemas.android.com/apk/res/android"
               android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-            <path android:fillColor="#14502f" android:pathData="M12,0H96Q108,0 108,12V96Q108,108 96,108H12Q0,108 0,96V12Q0,0 12,0Z"/>
-            <path android:fillColor="#fbfbf6" android:pathData="M22,14H86Q92,14 92,20V88Q92,94 86,94H22Q16,94 16,88V20Q16,14 22,14Z"/>
-            <path android:strokeColor="#c0141c" android:strokeWidth="6" android:strokeLineCap="round" android:strokeLineJoin="round"
-                android:fillColor="#00000000"
-                android:pathData="M25,37L32,30V60 M42,39Q42,30 51,30Q60,30 60,39V51Q60,60 51,60Q42,60 42,51Z M70,37L77,30V60"/>
-            <path android:strokeColor="#c0141c" android:strokeWidth="4" android:fillColor="#00000000"
-                android:pathData="M54,68a9,9 0,1 1,-0.1,0Z"/>
-            <path android:fillColor="#c0141c" android:pathData="M54,73a4,4 0,1 1,-0.1,0Z"/>
+            <path android:fillColor="#6f6f68" android:pathData="M26.5,39H38.5Q41.5,39 41.5,42V68Q41.5,71 38.5,71H26.5Q23.5,71 23.5,68V42Q23.5,39 26.5,39Z"/>
+            <path android:fillColor="#fbfbf6" android:pathData="M26.5,37H38.5Q41.5,37 41.5,40V66Q41.5,69 38.5,69H26.5Q23.5,69 23.5,66V40Q23.5,37 26.5,37Z"/>
+            <path android:fillColor="#00000000" android:strokeColor="#c0141c" android:strokeWidth="3.6" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M29.0,46.5L33.5,43V57.5"/>
+            <path android:fillColor="#cfcfc8" android:pathData="M29.7,63.5a2.8,2.8 0,1 0,5.6,0a2.8,2.8 0,1 0,-5.6,0Z"/>
+            <path android:fillColor="#6f6f68" android:pathData="M48,39H60Q63,39 63,42V68Q63,71 60,71H48Q45,71 45,68V42Q45,39 48,39Z"/>
+            <path android:fillColor="#fbfbf6" android:pathData="M48,37H60Q63,37 63,40V66Q63,69 60,69H48Q45,69 45,66V40Q45,37 48,37Z"/>
+            <path android:fillColor="#00000000" android:strokeColor="#161616" android:strokeWidth="3.6" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M54,43C57.4,43 58.6,46 58.6,50.25S57.4,57.5 54,57.5S49.4,54.5 49.4,50.25S50.6,43 54,43Z"/>
+            <path android:fillColor="#cfcfc8" android:pathData="M51.2,63.5a2.8,2.8 0,1 0,5.6,0a2.8,2.8 0,1 0,-5.6,0Z"/>
+            <path android:fillColor="#6f6f68" android:pathData="M69.5,39H81.5Q84.5,39 84.5,42V68Q84.5,71 81.5,71H69.5Q66.5,71 66.5,68V42Q66.5,39 69.5,39Z"/>
+            <path android:fillColor="#fbfbf6" android:pathData="M69.5,37H81.5Q84.5,37 84.5,40V66Q84.5,69 81.5,69H69.5Q66.5,69 66.5,66V40Q66.5,37 69.5,37Z"/>
+            <path android:fillColor="#00000000" android:strokeColor="#c0141c" android:strokeWidth="3.6" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M72.0,46.5L76.5,43V57.5"/>
+            <path android:fillColor="#cfcfc8" android:pathData="M72.7,63.5a2.8,2.8 0,1 0,5.6,0a2.8,2.8 0,1 0,-5.6,0Z"/>
           </vector>
+          XML
+          cat > app/res/mipmap-anydpi/ikon.xml <<'XML'
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+            <path android:fillColor="#14502f" android:pathData="M28,10H80Q98,10 98,28V80Q98,98 80,98H28Q10,98 10,80V28Q10,10 28,10Z"/>
+            <path android:fillColor="#6f6f68" android:pathData="M26.5,39H38.5Q41.5,39 41.5,42V68Q41.5,71 38.5,71H26.5Q23.5,71 23.5,68V42Q23.5,39 26.5,39Z"/>
+            <path android:fillColor="#fbfbf6" android:pathData="M26.5,37H38.5Q41.5,37 41.5,40V66Q41.5,69 38.5,69H26.5Q23.5,69 23.5,66V40Q23.5,37 26.5,37Z"/>
+            <path android:fillColor="#00000000" android:strokeColor="#c0141c" android:strokeWidth="3.6" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M29.0,46.5L33.5,43V57.5"/>
+            <path android:fillColor="#cfcfc8" android:pathData="M29.7,63.5a2.8,2.8 0,1 0,5.6,0a2.8,2.8 0,1 0,-5.6,0Z"/>
+            <path android:fillColor="#6f6f68" android:pathData="M48,39H60Q63,39 63,42V68Q63,71 60,71H48Q45,71 45,68V42Q45,39 48,39Z"/>
+            <path android:fillColor="#fbfbf6" android:pathData="M48,37H60Q63,37 63,40V66Q63,69 60,69H48Q45,69 45,66V40Q45,37 48,37Z"/>
+            <path android:fillColor="#00000000" android:strokeColor="#161616" android:strokeWidth="3.6" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M54,43C57.4,43 58.6,46 58.6,50.25S57.4,57.5 54,57.5S49.4,54.5 49.4,50.25S50.6,43 54,43Z"/>
+            <path android:fillColor="#cfcfc8" android:pathData="M51.2,63.5a2.8,2.8 0,1 0,5.6,0a2.8,2.8 0,1 0,-5.6,0Z"/>
+            <path android:fillColor="#6f6f68" android:pathData="M69.5,39H81.5Q84.5,39 84.5,42V68Q84.5,71 81.5,71H69.5Q66.5,71 66.5,68V42Q66.5,39 69.5,39Z"/>
+            <path android:fillColor="#fbfbf6" android:pathData="M69.5,37H81.5Q84.5,37 84.5,40V66Q84.5,69 81.5,69H69.5Q66.5,69 66.5,66V40Q66.5,37 69.5,37Z"/>
+            <path android:fillColor="#00000000" android:strokeColor="#c0141c" android:strokeWidth="3.6" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M72.0,46.5L76.5,43V57.5"/>
+            <path android:fillColor="#cfcfc8" android:pathData="M72.7,63.5a2.8,2.8 0,1 0,5.6,0a2.8,2.8 0,1 0,-5.6,0Z"/>
+          </vector>
+          XML
+          cat > app/res/mipmap-anydpi-v26/ikon.xml <<'XML'
+          <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+            <background android:drawable="@color/cuha"/>
+            <foreground android:drawable="@drawable/ikon_on"/>
+          </adaptive-icon>
+          XML
+          cat > app/res/values/renk.xml <<'XML'
+          <resources><color name="cuha">#14502f</color></resources>
           XML
           cat > app/src/com/kubi/okey101/MainActivity.java <<'JAVA'
           package com.kubi.okey101;
