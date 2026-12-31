@@ -16,10 +16,19 @@ jobs:
         run: |
           mkdir -p app/assets app/res/drawable app/res/mipmap-anydpi app/res/mipmap-anydpi-v26 app/res/values app/src/com/kubi/okey101 app/classes app/dex
           cp 101-Okey.html app/assets/index.html
+          python3 - <<'PY'
+          p='app/assets/index.html'; s=open(p,encoding='utf-8').read()
+          eski='<button disabled>Online Oyun</button><small>Online oyun, ayrı verilen sunucu sürümünde çalışır.</small>'
+          assert eski in s, 'Online Oyun düğmesi bulunamadı'
+          yeni='<button value="https://okey101-6juo.onrender.com/" onclick="location.href=this.value">Online Oyun</button>'
+          open(p,'w',encoding='utf-8').write(s.replace(eski,yeni))
+          PY
           cat > app/AndroidManifest.xml <<'XML'
           <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.kubi.okey101"
               android:versionCode="${{ github.run_number }}" android:versionName="1.${{ github.run_number }}">
             <uses-permission android:name="android.permission.INTERNET"/>
+            <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+            <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS"/>
             <application android:label="101 Okey" android:icon="@mipmap/ikon" android:usesCleartextTraffic="true"
                 android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen">
               <activity android:name=".MainActivity" android:exported="true" android:screenOrientation="sensorLandscape"
@@ -80,7 +89,14 @@ jobs:
           cat > app/src/com/kubi/okey101/MainActivity.java <<'JAVA'
           package com.kubi.okey101;
 
+          import android.Manifest;
           import android.app.Activity;
+          import android.app.AlertDialog;
+          import android.content.pm.PackageManager;
+          import android.webkit.PermissionRequest;
+          import android.webkit.WebResourceError;
+          import android.webkit.WebResourceRequest;
+          import android.widget.Toast;
           import android.os.Bundle;
           import android.view.View;
           import android.view.WindowManager;
@@ -90,7 +106,10 @@ jobs:
           import android.webkit.WebViewClient;
 
           public class MainActivity extends Activity {
+              private static final String SUNUCU = "https://okey101-6juo.onrender.com/";
+              private static final String YEREL = "file:///android_asset/index.html";
               private WebView web;
+              private PermissionRequest mikrofon;
 
               @Override protected void onCreate(Bundle state) {
                   super.onCreate(state);
@@ -101,15 +120,30 @@ jobs:
                   s.setDomStorageEnabled(true);
                   s.setMediaPlaybackRequiresUserGesture(false);
                   s.setTextZoom(100);
-                  web.setWebChromeClient(new WebChromeClient());
+                  web.setWebChromeClient(new WebChromeClient() {
+                      // sesli sohbet: mikrofon yalnızca oyun sunucusuna açılır
+                      @Override public void onPermissionRequest(PermissionRequest r) {
+                          boolean ses = r.getResources().length == 1 && PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(r.getResources()[0]);
+                          if (!ses || !r.getOrigin().toString().startsWith(SUNUCU.substring(0, SUNUCU.length() - 1))) { r.deny(); return; }
+                          if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) r.grant(r.getResources());
+                          else { mikrofon = r; requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, 1); }
+                      }
+                  });
                   web.setWebViewClient(new WebViewClient() {
                       // uygulama zaten tam ekran: "Tam ekran" düğmesi gizlenir
                       @Override public void onPageFinished(WebView v, String url) {
                           v.evaluateJavascript("document.head.insertAdjacentHTML('beforeend','<style>[data-fs]{display:none!important}</style>')", null);
                       }
+
+                      // internet yoksa çevrimdışı oyuna dönülür
+                      @Override public void onReceivedError(WebView v, WebResourceRequest q, WebResourceError e) {
+                          if (!q.isForMainFrame() || YEREL.equals(q.getUrl().toString())) return;
+                          Toast.makeText(MainActivity.this, "Sunucuya bağlanılamadı. İnternetini kontrol et.", Toast.LENGTH_LONG).show();
+                          v.loadUrl(YEREL);
+                      }
                   });
                   setContentView(web);
-                  web.loadUrl("file:///android_asset/index.html");
+                  web.loadUrl(YEREL);
               }
 
               @Override public void onWindowFocusChanged(boolean focus) {
@@ -120,8 +154,21 @@ jobs:
                           | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
               }
 
-              // geri tuşu oyunu kapatmaz, arka plana alır
-              @Override public void onBackPressed() { moveTaskToBack(true); }
+              @Override public void onRequestPermissionsResult(int code, String[] p, int[] sonuc) {
+                  if (mikrofon == null) return;
+                  if (sonuc.length > 0 && sonuc[0] == PackageManager.PERMISSION_GRANTED) mikrofon.grant(mikrofon.getResources());
+                  else mikrofon.deny();
+                  mikrofon = null;
+              }
+
+              // geri tuşu: online sayfadaysa çevrimdışı oyuna dönmeyi sorar, değilse uygulamayı arka plana alır
+              @Override public void onBackPressed() {
+                  String url = web.getUrl();
+                  if (url == null || !url.startsWith(SUNUCU)) { moveTaskToBack(true); return; }
+                  new AlertDialog.Builder(this).setMessage("Online oyundan çıkılsın mı?")
+                          .setPositiveButton("Çık", (d, w) -> web.loadUrl(YEREL))
+                          .setNegativeButton("Kal", null).show();
+              }
           }
           JAVA
       - name: APK derle ve imzala
