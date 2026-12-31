@@ -1,1 +1,115 @@
+name: APK derle
+on:
+  workflow_dispatch:
+  push:
+    paths: ['101-Okey.html', '.github/workflows/apk.yml']
+permissions:
+  contents: write
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - name: Uygulama dosyalarını hazırla
+        run: |
+          mkdir -p app/assets app/res/drawable app/src/com/kubi/okey101 app/classes app/dex
+          cp 101-Okey.html app/assets/index.html
+          cat > app/AndroidManifest.xml <<'XML'
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.kubi.okey101"
+              android:versionCode="${{ github.run_number }}" android:versionName="1.${{ github.run_number }}">
+            <uses-permission android:name="android.permission.INTERNET"/>
+            <application android:label="101 Okey" android:icon="@drawable/ikon" android:usesCleartextTraffic="true"
+                android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen">
+              <activity android:name=".MainActivity" android:exported="true" android:screenOrientation="sensorLandscape"
+                  android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|uiMode|density"
+                  android:windowSoftInputMode="adjustPan">
+                <intent-filter>
+                  <action android:name="android.intent.action.MAIN"/>
+                  <category android:name="android.intent.category.LAUNCHER"/>
+                </intent-filter>
+              </activity>
+            </application>
+          </manifest>
+          XML
+          cat > app/res/drawable/ikon.xml <<'XML'
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+            <path android:fillColor="#14502f" android:pathData="M12,0H96Q108,0 108,12V96Q108,108 96,108H12Q0,108 0,96V12Q0,0 12,0Z"/>
+            <path android:fillColor="#fbfbf6" android:pathData="M22,14H86Q92,14 92,20V88Q92,94 86,94H22Q16,94 16,88V20Q16,14 22,14Z"/>
+            <path android:strokeColor="#c0141c" android:strokeWidth="6" android:strokeLineCap="round" android:strokeLineJoin="round"
+                android:fillColor="#00000000"
+                android:pathData="M25,37L32,30V60 M42,39Q42,30 51,30Q60,30 60,39V51Q60,60 51,60Q42,60 42,51Z M70,37L77,30V60"/>
+            <path android:strokeColor="#c0141c" android:strokeWidth="4" android:fillColor="#00000000"
+                android:pathData="M54,68a9,9 0,1 1,-0.1,0Z"/>
+            <path android:fillColor="#c0141c" android:pathData="M54,73a4,4 0,1 1,-0.1,0Z"/>
+          </vector>
+          XML
+          cat > app/src/com/kubi/okey101/MainActivity.java <<'JAVA'
+          package com.kubi.okey101;
 
+          import android.app.Activity;
+          import android.os.Bundle;
+          import android.view.View;
+          import android.view.WindowManager;
+          import android.webkit.WebChromeClient;
+          import android.webkit.WebSettings;
+          import android.webkit.WebView;
+          import android.webkit.WebViewClient;
+
+          public class MainActivity extends Activity {
+              private WebView web;
+
+              @Override protected void onCreate(Bundle state) {
+                  super.onCreate(state);
+                  getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                  web = new WebView(this);
+                  WebSettings s = web.getSettings();
+                  s.setJavaScriptEnabled(true);
+                  s.setDomStorageEnabled(true);
+                  s.setMediaPlaybackRequiresUserGesture(false);
+                  s.setTextZoom(100);
+                  web.setWebChromeClient(new WebChromeClient());
+                  web.setWebViewClient(new WebViewClient() {
+                      // uygulama zaten tam ekran: "Tam ekran" düğmesi gizlenir
+                      @Override public void onPageFinished(WebView v, String url) {
+                          v.evaluateJavascript("document.head.insertAdjacentHTML('beforeend','<style>[data-fs]{display:none!important}</style>')", null);
+                      }
+                  });
+                  setContentView(web);
+                  web.loadUrl("file:///android_asset/index.html");
+              }
+
+              @Override public void onWindowFocusChanged(boolean focus) {
+                  super.onWindowFocusChanged(focus);
+                  if (focus) getWindow().getDecorView().setSystemUiVisibility(
+                          View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_FULLSCREEN
+                          | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                          | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
+              }
+
+              // geri tuşu oyunu kapatmaz, arka plana alır
+              @Override public void onBackPressed() { moveTaskToBack(true); }
+          }
+          JAVA
+      - name: APK derle ve imzala
+        run: |
+          BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
+          AJ=$(ls -d $ANDROID_HOME/platforms/android-*/android.jar | sort -V | tail -1)
+          cd app
+          $BT/aapt2 compile --dir res -o res.zip
+          $BT/aapt2 link -o base.apk -I $AJ --manifest AndroidManifest.xml --min-sdk-version 24 --target-sdk-version 34 -A assets res.zip
+          javac --release 11 -encoding UTF-8 -classpath $AJ -d classes src/com/kubi/okey101/MainActivity.java
+          $BT/d8 --lib $AJ --min-api 24 --output dex $(find classes -name '*.class')
+          (cd dex && zip -q ../base.apk classes.dex)
+          $BT/zipalign -f 4 base.apk aligned.apk
+          keytool -genkeypair -keystore k.jks -storepass okey101 -keypass okey101 -alias okey -keyalg RSA -keysize 2048 -validity 10000 -dname CN=Okey101
+          $BT/apksigner sign --ks k.jks --ks-pass pass:okey101 --out ../101-Okey.apk aligned.apk
+          $BT/apksigner verify ../101-Okey.apk
+      - name: APK'yı indirilebilir yap
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete apk --yes --cleanup-tag || true
+          gh release create apk 101-Okey.apk --title "101 Okey APK" --notes "Telefondan 101-Okey.apk dosyasına dokunup indir."
