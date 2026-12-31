@@ -91,6 +91,8 @@ jobs:
 
           import android.Manifest;
           import android.app.Activity;
+          import android.content.ActivityNotFoundException;
+          import android.content.Intent;
           import android.app.AlertDialog;
           import android.content.pm.PackageManager;
           import android.webkit.PermissionRequest;
@@ -135,7 +137,15 @@ jobs:
                           v.evaluateJavascript("document.head.insertAdjacentHTML('beforeend','<style>[data-fs]{display:none!important}</style>')", null);
                       }
 
-                      // internet yoksa çevrimdışı oyuna dönülür
+                      // oyun dışındaki adresler (WhatsApp paylaşımı gibi) telefondaki uygulamada açılır
+                @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest q) {
+                    String u = q.getUrl().toString();
+                    if (u.startsWith(SUNUCU) || u.startsWith("file:")) return false;
+                    try { startActivity(new Intent(Intent.ACTION_VIEW, q.getUrl())); }
+                    catch (ActivityNotFoundException e) { Toast.makeText(MainActivity.this, "Bu bağlantıyı açacak uygulama yok.", Toast.LENGTH_LONG).show(); }
+                    return true;
+                }
+                // internet yoksa çevrimdışı oyuna dönülür
                       @Override public void onReceivedError(WebView v, WebResourceRequest q, WebResourceError e) {
                           if (!q.isForMainFrame() || YEREL.equals(q.getUrl().toString())) return;
                           Toast.makeText(MainActivity.this, "Sunucuya bağlanılamadı. İnternetini kontrol et.", Toast.LENGTH_LONG).show();
