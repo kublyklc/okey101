@@ -429,7 +429,7 @@ class Game {
       taken: me == this.turn && !!this.taken, canUndo: me == this.turn && !!this.snapshot,
       hand: this.P[me].h.map(tile),
       isl: this.yardim ? this.P[me].h.filter(t => !t.w && this.isler(t)).map(t => t.id) : [],
-      players: this.P.map(P => ({ open: P.open, pen: P.pen, sv: P.sv, pc: P.pc, ilk: P.ilk, top: tile(P.pile.at(-1)) })),
+      players: this.P.map(P => ({ open: P.open, pen: P.pen, sv: P.sv, pc: P.pc, ilk: P.ilk, top: tile(P.pile.at(-1)), alt: tile(P.pile.at(-2)) })),
       table: this.table.map(m => ({ type: m.type, s: m.s, ts: m.ts.map(tile) })) };
   }
 }
