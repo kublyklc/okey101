@@ -237,6 +237,7 @@ body{position:fixed;margin:0;height:auto;top:env(safe-area-inset-top,0px);right:
 #notes p.iptal{text-decoration:line-through;opacity:.55}#notes p.iptal::after{content:"İPTAL";display:inline-block;margin-left:6px;color:#8ef07f;font-size:11px}
 .botlar{display:flex;gap:8px;align-items:flex-start;justify-content:center}.botlar>span{font-size:14px;line-height:30px}.botlar label{display:flex;flex-direction:column;align-items:center;gap:1px;margin:0;font-size:11px;opacity:.95}.botlar input{width:118px;height:30px;padding:0 6px;font-size:14px;text-align:center}
 .ov .lnk button{min-width:0;white-space:nowrap}.ov .lnk .wa{background:linear-gradient(#2fbf5f,#14803a);color:#fff}
+.d .t{position:relative;z-index:1}.d .t.alt{position:absolute;z-index:0;translate:-3px -3px;pointer-events:none;filter:brightness(.85)}
 </style></head><body><main id="s"></main>
 <div id="chat" hidden><div class="tabs" role="tablist"><button type="button" role="tab" data-tab="log" aria-selected="true">Mesajlar</button><button type="button" role="tab" data-tab="notes" aria-selected="false">Bildirimler</button></div><div id="log" aria-live="polite"></div><div id="notes" aria-live="polite" hidden></div><div class="row"><input id="say" maxlength="120" placeholder="Mesaj yaz" aria-label="Mesaj"><button id="sendb">Gönder</button></div></div>
 <script>
@@ -444,7 +445,7 @@ function render(){if(!V)return;
   if(!R)return tag;
   return at(x,y,`<span class="ad">${!V.seats[i].bot&&!V.seats[i].online?'⚠ ':''}${nm(i)}${vMark(i)}</span>${on&&!holding()?timeRim(side):''}`).replace('class="a"',`class="a pl ${side?'side':''} ${on?'on':''} ${on&&!holding()?'timed':''}"`)+tag};
  const side=(R,pos)=>name(R,0,245).replace('left:0px;',pos+'transform:translateY(-50%);');
- const pile=(r,x,y,id='')=>{const t=V.players[seat(r)].top;return at(x,y,`<div class="d" ${id}>${t?acikTas(tile(t)):''}</div>`)};
+ const pile=(r,x,y,id='')=>{const t=V.players[seat(r)].top;return at(x,y,`<div class="d" ${id}>${t?acikTas(tile(t)+altTas(V.players[seat(r)].alt)):''}</div>`)};
  const runs=()=>{const slot=[];V.table.forEach((m,i)=>{if(m.type=='run')slot.push({h:`<div class="r13" data-m="${i}" SLOT>${m.ts.map((t,j)=>masaTasi(t,`style="grid-column:${m.s+j};grid-row:1"`)).join('')}</div>`});
   else if(m.type=='set')slot.push({h:`<div class="sg" data-m="${i}" SLOT>${m.ts.map(t=>masaTasi(t)).join('')}</div>`,n:m.ts.length})});
   // önce sol bölme (10 satır), sonra sağ bölme; 20'den fazla per olursa satırlar sıkışır, kaydırma olmaz
@@ -501,7 +502,8 @@ const kapali=new Set();let uzun;
 // yardımsız modda yere açılan okey de açık durur
 const masaTasi=(t,extra)=>V.yardim?tile(t,extra):tile(t,extra).replace(' w" title="Okey','');
 // atılan okey iki modda da açık görünür
-const acikTas=html=>html.replace(' w" title="Okey','');
+const altTas=t=>t?tile(t).replace(/ data-id="\d+"/,'').replace('class="t ','class="t alt '):'';
+const acikTas=html=>html.replaceAll(' w" title="Okey','');
 const okeyYuzu=(id,html,yardim)=>yardim||kapali.has(id)?html:html.replace(' w" title="Okey','');
 function okeyCevir(id){const q=()=>S.querySelector(`#rack .t[data-id="${id}"]`),don=(a,b,fill)=>q()?.animate?.([{transform:`perspective(300px) rotateY(${a}deg)`},{transform:`perspective(300px) rotateY(${b}deg)`}],{duration:140,fill});
  don(0,90,'forwards');setTimeout(()=>{kapali.has(id)?kapali.delete(id):kapali.add(id);render();don(-90,0,'none')},140)}
@@ -715,6 +717,7 @@ function animateMoves(a){const b=frame(),diz=dizAnim,haric=atla;dizAnim=0;atla=n
  const after=busy>Date.now()?busy-Date.now()+150:0;
  // atılan taş perlerden sonra gider: benimki ıstakadan, diğerleri kendi taraflarından gelir
  const owner=[2,3,1,0];
+ const geri=b.piles[1];if(geri?.id&&geri.id!==a.piles[1]?.id&&a.rack.has(geri.id)&&!b.rack.has(geri.id)){fly(S.querySelectorAll('.d')[1].querySelector('.t'),a.rack.get(geri.id));snd('tak')}
  b.piles.forEach((p,i)=>{if(!p.id||p.id===a.piles[i]?.id||seenPile.has(p.id))return;seenPile.add(p.id);
   const el=S.querySelectorAll('.d')[i].querySelector('.t'),mine=a.rack.get(p.id),from=i==3?mine:seat(owner[i]);if(!from)return;fly(el,from,after,i!=3);busy=Date.now()+after+320;
   if(owner[i]!=lastTurn){hold={p:owner[i],until:busy};
