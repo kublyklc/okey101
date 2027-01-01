@@ -483,7 +483,7 @@ const acts={
  begin:()=>act('start'),next:()=>act('next'),tolobby:()=>act('lobby'),
  draw:()=>act('draw'),undo:()=>act('undo'),back:()=>act('back'),work:()=>act('autowork'),
  open:()=>act('open',{groups:groupIds()}),pair:()=>V.players[V.me].open?act('pairwork',{groups:groupIds()}):act('open',{pair:1,groups:groupIds()}),
- sort:()=>arrange(seriesFor(V.hand)),psort:()=>arrange(pairList(V.hand).filter(V.players[V.me].open==1?strictPair:isPair)),
+ sort:()=>{dizAnim=1;arrange(seriesFor(V.hand))},psort:()=>{dizAnim=1;arrange(pairList(V.hand).filter(V.players[V.me].open==1?strictPair:isPair))},
  voice:voiceToggle,
  mute:()=>{mute=mute?0:1;store('okeyMute',mute);render();snd('tak')},
  scores:()=>{showT=!showT;chat.hidden=true;render()},
@@ -535,7 +535,7 @@ const grupGizle=v=>rafYuvalari().slice(grup.s,grup.s+grup.n).forEach(x=>{x.query
 addEventListener('pointermove',e=>{if(!grup)return;if(grup.g.hidden&&Math.hypot(e.clientX-grup.x,e.clientY-grup.y)<6)return;grup.g.hidden=false;grupGizle(0);const k=grupKose(e);grup.g.style.transform=`translate(${k.x}px,${k.y}px) scale(${K})`});
 function grupBirak(e){if(!grup)return;const{s,n,g,eski}=grup,k=grupKose(e),tasindi=!g.hidden;grupGizle('');g.remove();grup=null;if(!tasindi||e.type=='pointercancel'||!eski.every((v,i)=>slots[s+i]===v))return;
  let hedef=-1,en=80*K;rafYuvalari().forEach((x,i)=>{const r=x.getBoundingClientRect(),d=Math.hypot(r.left+r.width/2-k.x-26*K,r.top+r.height/2-k.y-33*K);if(d<en){en=d;hedef=i}});
- if(hedef>=0){slots=grupTasi(slots,s,n,hedef);act('rack',{groups:groupIds()});render()}}
+ if(hedef>=0){atla=new Set(eski.map(String));slots=grupTasi(slots,s,n,hedef);act('rack',{groups:groupIds()});render()}}
 addEventListener('pointerup',grupBirak);addEventListener('pointercancel',grupBirak);
 S.oncontextmenu=e=>{if(e.target.closest('#rack'))e.preventDefault()};
 S.onpointerdown=e=>{const el=e.target.closest('[data-h],#take .t,[data-a=draw]');if(!el||!V||V.phase!='play')return;e.preventDefault();drag={el,at:Date.now(),draw:el.dataset.a=='draw',x:e.clientX,y:e.clientY,own:!!el.dataset.h,id:+el.dataset.id};
@@ -550,7 +550,7 @@ onpointerup=e=>{document.body.classList.remove('drag');if(!drag)return;if(drag.d
   if(!q('#rack'))return render();const sl=q('[data-s]');pending=sl?[+sl.dataset.s,rightHalf(sl,e.clientX)]:null;act(draws?'draw':'take').then(r=>{if(r.error)pending=null});return}
  if(!g){const now=Date.now();if(last.id===id&&now-last.at<400){last={};act('discard',{id})}else last={id,at:now};return}
  const sl=q('[data-s]'),m=q('[data-m]');
- if(sl){const from=slots.indexOf(id),to=+sl.dataset.s;if(from>=0){insertAt(slots,id,to,rightHalf(sl,e.clientX));act('rack',{groups:groupIds()})}render()}
+ if(sl){atla=new Set([String(id)]);const from=slots.indexOf(id),to=+sl.dataset.s;if(from>=0){insertAt(slots,id,to,rightHalf(sl,e.clientX));act('rack',{groups:groupIds()})}render()}
  else if(q('#drop'))gone('discard',{id});
  else if(m)gone('work',{id,meld:+m.dataset.m,side:sideAt(m,V.table[m.dataset.m],e.clientX)});
  else render()};
@@ -679,12 +679,23 @@ function fly(el,from,delay=0,unseen=false){const id=el.dataset.id,to=el.getBound
 // hold: animasyonu süren oyuncu; bitene kadar sıra onda görünür, sonraki oyuncu bekler
 let busy=0,hold=null,lastTurn=0;const alinan=new Set();
 const holding=()=>!!hold&&Date.now()<hold.until,waiting=()=>holding()&&hold.p!=0;
-function animateMoves(a){const b=frame();
+// ıstaka animasyonları: yer değiştiren taşlar kayar (dizerken sırayla zıplayarak), yeni elde taşlar desteden dağılır
+let dizAnim=0,atla=new Set();
+const sirali=b=>[...b.rack].sort((x,y)=>x[1].top-y[1].top||x[1].left-y[1].left);
+const tasEl=id=>S.querySelector(`#rack .t[data-id="${id}"]`);
+function kaydir(a,b,diz,haric){let n=0;for(const[id,r]of sirali(b)){const o=a.rack.get(id);if(!o||haric.has(id)||flying.has(id)||Math.hypot(o.left-r.left,o.top-r.top)<3)continue;
+ const dx=(o.left-r.left)/K,dy=(o.top-r.top)/K;
+ tasEl(id)?.animate?.(diz?[{translate:`${dx}px ${dy}px`,scale:1},{translate:`${dx/2}px ${dy/2-22}px`,scale:1.14,offset:.5},{translate:'0px 0px',scale:1}]:[{translate:`${dx}px ${dy}px`},{translate:'0px 0px'}],
+  {duration:diz?420:170,delay:diz?n++*22:0,easing:diz?'cubic-bezier(.35,.05,.3,1)':'ease-out',fill:'backwards'})}}
+function dagit(b){if(!b.dr||S.querySelector('.ov'))return;sirali(b).forEach(([id,r],i)=>tasEl(id)?.animate?.([{translate:`${(b.dr.left-r.left)/K}px ${(b.dr.top-r.top)/K}px`,scale:.7,opacity:0},{opacity:1,offset:.25},{translate:'0px 0px',scale:1,opacity:1}],
+ {duration:340,delay:i*38,easing:'cubic-bezier(.2,.7,.3,1)',fill:'backwards'}))}
+function animateMoves(a){const b=frame(),diz=dizAnim,haric=atla;dizAnim=0;atla=new Set();
  flying.forEach(id=>S.querySelectorAll(`.t[data-id="${id}"]`).forEach(e=>e.style.visibility='hidden'));
  const fresh=[...b.rack.keys()].filter(id=>!a.rack.has(id)),dealt=!a.rack.size||fresh.length>2&&!fresh.some(id=>a.board.has(id));
  const prevTurn=lastTurn;lastTurn=(V?(V.turn-V.me+4)%4:0);
- if(dealt){busy=0;hold=null;seenPile.clear();alinan.clear();b.piles.forEach(p=>p.id&&seenPile.add(p.id));return}
+ if(dealt){busy=0;hold=null;seenPile.clear();alinan.clear();b.piles.forEach(p=>p.id&&seenPile.add(p.id));dagit(b);return}
  if(S.querySelector('.ov'))return;
+ kaydir(a,b,diz,haric);
  for(const id of fresh){const left=a.piles[1],from=left?.id===id?left.r:a.board.get(id)||(b.deck<a.deck?a.dr:null),el=S.querySelector(`#rack .t[data-id="${id}"]`);if(from&&el)fly(el,from)}
  const s=S.getBoundingClientRect(),side=[[566,500],[1130,215],[566,0],[0,215]],seat=i=>({left:s.left+side[i][0]*K,top:s.top+side[i][1]*K,width:48*K});
  // rakip taş çekince desteden ters bir taş, yandan alınca o taş isminin olduğu yere gider; açma ve atma bunu bekler
