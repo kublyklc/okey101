@@ -208,6 +208,7 @@ body{position:fixed;margin:0;height:auto;top:env(safe-area-inset-top,0px);right:
 .modlar{display:grid;grid-template-columns:auto auto;justify-content:center;justify-items:start;gap:8px 18px}
 #notes p.iptal{text-decoration:line-through;opacity:.55}#notes p.iptal::after{content:"İPTAL";display:inline-block;margin-left:6px;color:#8ef07f;font-size:11px}
 .botlar{display:flex;gap:8px;align-items:flex-start;justify-content:center}.botlar>span{font-size:14px;line-height:30px}.botlar label{display:flex;flex-direction:column;align-items:center;gap:1px;margin:0;font-size:11px;opacity:.95}.botlar input{width:118px;height:30px;padding:0 6px;font-size:14px;text-align:center}
+.d .t{position:relative;z-index:1}.d .t.alt{position:absolute;z-index:0;translate:-3px -3px;pointer-events:none;filter:brightness(.85)}
 </style></head><body><main id="s"></main>
 <script>
 if(navigator.standalone)document.documentElement.classList.add('ios-app');
@@ -425,7 +426,7 @@ function render(){if(G.tk&&!G.turn)claim(0);const g=groups(),sum=g.reduce((a,x)=
   if(!R)return tag;
   return at(x,y,`<span class="ad">${NAMES[i]}</span>${on&&!holding()?timeRim(side):''}`).replace('class="a"',`class="a pl ${side?'side':''} ${on?'on':''} ${on&&!holding()?'timed':''}"`)+tag};
  const side=(R,pos)=>name(R,0,245).replace('left:0px;',pos+'transform:translateY(-50%);');
- const pile=(i,x,y,id='')=>at(x,y,`<div class="d" ${id}>${P[i].pile.length?acikTas(tile(P[i].pile.at(-1))):''}</div>`);
+ const pile=(i,x,y,id='')=>at(x,y,`<div class="d" ${id}>${P[i].pile.length?acikTas(tile(P[i].pile.at(-1))+altTas(P[i].pile.at(-2))):''}</div>`);
  const runs=()=>{const slot=[];G.table.forEach((m,i)=>{if(m.type=='run')slot.push({h:`<div class="r13" data-m="${i}" SLOT>${m.ts.map((t,j)=>masaTasi(t,`style="grid-column:${m.s+j};grid-row:1"`)).join('')}</div>`});
   else if(m.type=='set')slot.push({h:`<div class="sg" data-m="${i}" SLOT>${m.ts.map(t=>masaTasi(t)).join('')}</div>`,n:m.ts.length})});
   // önce sol bölme (10 satır), sonra sağ bölme; 20'den fazla per olursa satırlar sıkışır, kaydırma olmaz
@@ -446,14 +447,15 @@ function render(){if(G.tk&&!G.turn)claim(0);const g=groups(),sum=g.reduce((a,x)=
  at(166,434,`<button data-a="open">Seri aç</button> <button data-a="pair">Çift aç</button> ${YARDIM?'<button data-a="work">Taşları işle</button> ':''}<button class="b" data-a="undo" ${G.undo&&!G.turn?'':'disabled'}>Geri topla</button>`)+
  `<div id="rack" class="a">${(m=>G.slots.map((t,i)=>yuva(m,i,t?okeyYuzu(t.id,islekIsaret(t,tile(t,'data-h="1"')),YARDIM):'')).join(''))(tutamaclar(G.slots,x=>meld(x)||(G.P[0].open==1?strictPair:isPair)(x)))}</div>`+'<div class="a top">'+`<button class="b chatbtn" data-a="chat" aria-label="Sohbet${U?`, ${U} yeni mesaj`:''}">Sohbet${U?`<span class="say">${U>99?'99+':U}</span>`:''}</button>`+'<button class="b" data-a="menu">Menü</button>'+'</div>'+(showT?scoreView():'');const r=S.querySelector?.('.runs');if(r)r.scrollTop=sc}
 function scoreView(){const row=(h,r)=>`<tr><th>${h}</th>${r.map(v=>`<td>${v}</td>`).join('')}</tr>`;return`<div class="a ov"><h2>Skor tablosu (${H.length}/${N} el tamamlandı)</h2><div class="tb">${sheet(cols(),hands(),N,pts(NAMES.map((_,i)=>H.reduce((a,r)=>a+r[i],0))),CEZA,REKOR)}</div><button data-a="scores">Oyuna dön</button></div>`}
-const acts={undo,scores:()=>{showT=!showT;render()},new:newGame,draw,open:()=>open(0),pair:()=>G.P[0].open?pairWork():open(1),back:giveBack,work:autoWork,sort:()=>arrange(seriesFor(G.P[0].h)),psort:()=>arrange(pairsOf(G.P[0].h).filter(G.P[0].open==1?strictPair:isPair))};
+const acts={undo,scores:()=>{showT=!showT;render()},new:newGame,draw,open:()=>open(0),pair:()=>G.P[0].open?pairWork():open(1),back:giveBack,work:autoWork,sort:()=>{dizAnim=1;arrange(seriesFor(G.P[0].h))},psort:()=>{dizAnim=1;arrange(pairsOf(G.P[0].h).filter(G.P[0].open==1?strictPair:isPair))}};
 S.onclick=e=>{const a=e.target.closest('[data-a]');if(!a)return;if(a.dataset.a=='solo')return acts.solo(0);if(a.dataset.a=='draw'&&Date.now()-noDraw<150)return;acts[a.dataset.a]?.()};
 // yardımsız modda okey açık durur; basılı tutulunca dönerek kapanır, yine basılı tutulunca açılır
 const kapali=new Set();let uzun;
 // yardımsız modda yere açılan okey de açık durur
 const masaTasi=(t,extra)=>YARDIM?tile(t,extra):tile(t,extra).replace(' w" title="Okey','');
 // atılan okey iki modda da açık görünür
-const acikTas=html=>html.replace(' w" title="Okey','');
+const altTas=t=>t?tile(t).replace(/ data-id="\d+"/,'').replace('class="t ','class="t alt '):'';
+const acikTas=html=>html.replaceAll(' w" title="Okey','');
 const okeyYuzu=(id,html,yardim)=>yardim||kapali.has(id)?html:html.replace(' w" title="Okey','');
 function okeyCevir(id){const q=()=>S.querySelector(`#rack .t[data-id="${id}"]`),don=(a,b,fill)=>q()?.animate?.([{transform:`perspective(300px) rotateY(${a}deg)`},{transform:`perspective(300px) rotateY(${b}deg)`}],{duration:140,fill});
  don(0,90,'forwards');setTimeout(()=>{kapali.has(id)?kapali.delete(id):kapali.add(id);render();don(-90,0,'none')},140)}
@@ -487,7 +489,7 @@ const grupGizle=v=>rafYuvalari().slice(grup.s,grup.s+grup.n).forEach(x=>{x.query
 addEventListener('pointermove',e=>{if(!grup)return;if(grup.g.hidden&&Math.hypot(e.clientX-grup.x,e.clientY-grup.y)<6)return;grup.g.hidden=false;grupGizle(0);const k=grupKose(e);grup.g.style.transform=`translate(${k.x}px,${k.y}px) scale(${K})`});
 function grupBirak(e){if(!grup)return;const{s,n,g,eski}=grup,k=grupKose(e),tasindi=!g.hidden;grupGizle('');g.remove();grup=null;if(!tasindi||e.type=='pointercancel'||!eski.every((v,i)=>G.slots[s+i]===v))return;
  let hedef=-1,en=80*K;rafYuvalari().forEach((x,i)=>{const r=x.getBoundingClientRect(),d=Math.hypot(r.left+r.width/2-k.x-26*K,r.top+r.height/2-k.y-33*K);if(d<en){en=d;hedef=i}});
- if(hedef>=0){G.slots=grupTasi(G.slots,s,n,hedef);render()}}
+ if(hedef>=0){atla=new Set(eski.map(t=>String(t?.id)));G.slots=grupTasi(G.slots,s,n,hedef);render()}}
 addEventListener('pointerup',grupBirak);addEventListener('pointercancel',grupBirak);
 S.oncontextmenu=e=>{if(e.target.closest('#rack'))e.preventDefault()};
 S.onpointerdown=e=>{const el=e.target.closest('[data-h],#take .t,[data-a=draw]');if(!el||G.over)return;e.preventDefault();drag={el,at:Date.now(),draw:el.dataset.a=='draw',x:e.clientX,y:e.clientY,t:G.P[0].h.find(t=>t.id==el.dataset.id)};
@@ -501,7 +503,7 @@ onpointerup=e=>{document.body.classList.remove('drag');if(!drag)return;if(drag.d
   const fresh=G.P[0].h.find(x=>!before.has(x));if(fresh&&sl&&!G.over){insertAt(G.slots,fresh,+sl.dataset.s,rightHalf(sl,e.clientX));render()}return}
  if(!g){const now=Date.now();if(last.id==t.id&&now-last.at<400){last={};discard(t)}else last={id:t.id,at:now};return}
  const sl=q('[data-s]'),m=q('[data-m]');
- if(sl){const from=G.slots.indexOf(t),to=+sl.dataset.s;insertAt(G.slots,t,to,rightHalf(sl,e.clientX));render()}
+ if(sl){atla=new Set([String(t.id)]);const from=G.slots.indexOf(t),to=+sl.dataset.s;insertAt(G.slots,t,to,rightHalf(sl,e.clientX));render()}
  else if(q('#drop'))discard(t);
  else if(m&&!G.turn&&G.drawn)say(work(0,t,G.table[m.dataset.m],sideAt(m,G.table[m.dataset.m],e.clientX))?'':G.P[0].open&&fits(G.table[m.dataset.m],t)&&!sideFor(G.table[m.dataset.m],t)?'Bir turda bir perin önüne ve arkasına en fazla 2’şer taş işlenebilir.':'Bu taş oraya işlenemez. Önce elini açmış olmalısın.');
  else render()};
@@ -570,12 +572,23 @@ function fly(el,from,delay=0,unseen=false){const id=el.dataset.id,to=el.getBound
 // hold: animasyonu süren oyuncu; bitene kadar sıra onda görünür, sonraki oyuncu bekler
 let busy=0,hold=null,lastTurn=0;const alinan=new Set();
 const holding=()=>!!hold&&Date.now()<hold.until,waiting=()=>holding()&&hold.p!=0;
-function animateMoves(a){const b=frame();
+// ıstaka animasyonları: yer değiştiren taşlar kayar (dizerken sırayla zıplayarak), yeni elde taşlar desteden dağılır
+let dizAnim=0,dagitIste=0,atla=new Set();
+const sirali=b=>[...b.rack].sort((x,y)=>x[1].top-y[1].top||x[1].left-y[1].left);
+const tasEl=id=>S.querySelector(`#rack .t[data-id="${id}"]`);
+function kaydir(a,b,diz,haric){let n=0;for(const[id,r]of sirali(b)){const o=a.rack.get(id);if(!o||haric.has(id)||flying.has(id)||Math.hypot(o.left-r.left,o.top-r.top)<3)continue;
+ const dx=(o.left-r.left)/K,dy=(o.top-r.top)/K;
+ tasEl(id)?.animate?.(diz?[{translate:`${dx}px ${dy}px`,scale:1},{translate:`${dx/2}px ${dy/2-22}px`,scale:1.14,offset:.5},{translate:'0px 0px',scale:1}]:[{translate:`${dx}px ${dy}px`},{translate:'0px 0px'}],
+  {duration:diz?420:170,delay:diz?n++*22:0,easing:diz?'cubic-bezier(.35,.05,.3,1)':'ease-out',fill:'backwards'})}}
+function dagit(b){if(!b.dr||S.querySelector('.ov'))return;sirali(b).forEach(([id,r],i)=>tasEl(id)?.animate?.([{translate:`${(b.dr.left-r.left)/K}px ${(b.dr.top-r.top)/K}px`,scale:.7,opacity:0},{opacity:1,offset:.25},{translate:'0px 0px',scale:1,opacity:1}],
+ {duration:340,delay:i*38,easing:'cubic-bezier(.2,.7,.3,1)',fill:'backwards'}))}
+function animateMoves(a){const b=frame(),diz=dizAnim,haric=atla;dizAnim=0;atla=new Set();
  flying.forEach(id=>S.querySelectorAll(`.t[data-id="${id}"]`).forEach(e=>e.style.visibility='hidden'));
  const fresh=[...b.rack.keys()].filter(id=>!a.rack.has(id)),dealt=!a.rack.size||fresh.length>2&&!fresh.some(id=>a.board.has(id));
  const prevTurn=lastTurn;lastTurn=G.turn;
- if(dealt){busy=0;hold=null;seenPile.clear();alinan.clear();b.piles.forEach(p=>p.id&&seenPile.add(p.id));return}
+ if(dealt||dagitIste){dagitIste=0;busy=0;hold=null;seenPile.clear();alinan.clear();b.piles.forEach(p=>p.id&&seenPile.add(p.id));dagit(b);return}
  if(S.querySelector('.ov'))return;
+ kaydir(a,b,diz,haric);
  for(const id of fresh){const left=a.piles[1],from=left?.id===id?left.r:a.board.get(id)||(b.deck<a.deck?a.dr:null),el=S.querySelector(`#rack .t[data-id="${id}"]`);if(from&&el)fly(el,from)}
  const s=S.getBoundingClientRect(),side=[[566,500],[1130,215],[566,0],[0,215]],seat=i=>({left:s.left+side[i][0]*K,top:s.top+side[i][1]*K,width:48*K});
  // rakip taş çekince desteden ters bir taş, yandan alınca o taş isminin olduğu yere gider; açma ve atma bunu bekler
@@ -595,6 +608,7 @@ function animateMoves(a){const b=frame();
  const after=busy>Date.now()?busy-Date.now()+150:0;
  // atılan taş perlerden sonra gider: benimki ıstakadan, diğerleri kendi taraflarından gelir
  const owner=[2,3,1,0];
+ const geri=b.piles[1];if(geri?.id&&geri.id!==a.piles[1]?.id&&a.rack.has(geri.id)&&!b.rack.has(geri.id)){fly(S.querySelectorAll('.d')[1].querySelector('.t'),a.rack.get(geri.id));snd('tak')}
  b.piles.forEach((p,i)=>{if(!p.id||p.id===a.piles[i]?.id||seenPile.has(p.id))return;seenPile.add(p.id);
   const el=S.querySelectorAll('.d')[i].querySelector('.t'),mine=a.rack.get(p.id),from=i==3?mine:seat(owner[i]);if(!from)return;fly(el,from,after,i!=3);busy=Date.now()+after+320;
   if(owner[i]!=lastTurn){hold={p:owner[i],until:busy};if(!G.turn)G.end=busy+60000;
@@ -610,5 +624,5 @@ acts.new=()=>{newGame();if(!G.turn)snd('bell')};
 const solo=()=>{if(!G.turn)snd('bell')};
 acts.duo=()=>acts.solo(1);
 acts.again=()=>{game++;chat.hidden=true;clearChat();U=0;H=[];newGame();menu()};
-acts.solo=(team=0)=>{T=team;CEZA=+document.getElementById('mc').checked;REKOR=+document.getElementById('mr').checked;YARDIM=+document.getElementById('my').checked;KATLI=+document.getElementById('mk').checked;N=Math.min(50,Math.max(1,parseInt(document.getElementById('el').value)||15));H=[];document.getElementById('menu').remove();G.end=Date.now()+60000;render();solo()};
+acts.solo=(team=0)=>{T=team;CEZA=+document.getElementById('mc').checked;REKOR=+document.getElementById('mr').checked;YARDIM=+document.getElementById('my').checked;KATLI=+document.getElementById('mk').checked;N=Math.min(50,Math.max(1,parseInt(document.getElementById('el').value)||15));H=[];document.getElementById('menu').remove();G.end=Date.now()+60000;dagitIste=1;render();solo()};
 </script></body></html>
